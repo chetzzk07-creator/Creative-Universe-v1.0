@@ -11,6 +11,7 @@ import '@fontsource/playfair-display/400.css';
 import '@fontsource/playfair-display/400-italic.css';
 import '@fontsource/playfair-display/500.css';
 import './index.css';
+import './pages.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

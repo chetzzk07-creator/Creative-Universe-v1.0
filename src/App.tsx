@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
@@ -6,6 +6,14 @@ import Hero from './components/Hero';
 import Loader from './components/Loader';
 import Cursor from './components/Cursor';
 import { DestinationsIndex, Footer, Interlude, JournalPreview } from './components/Sections';
+const CreatorPlanet = lazy(() => import('./components/Pages').then((m) => ({ default: m.CreatorPlanet })));
+const DesignGalaxy = lazy(() => import('./components/Pages').then((m) => ({ default: m.DesignGalaxy })));
+const PhotographyWorld = lazy(() => import('./components/Pages').then((m) => ({ default: m.PhotographyWorld })));
+const MotionMoon = lazy(() => import('./components/Pages').then((m) => ({ default: m.MotionMoon })));
+const FutureLab = lazy(() => import('./components/Pages').then((m) => ({ default: m.FutureLab })));
+const ConnectionPortal = lazy(() => import('./components/Pages').then((m) => ({ default: m.ConnectionPortal })));
+const JournalIndex = lazy(() => import('./components/Pages').then((m) => ({ default: m.JournalIndex })));
+const JournalArticle = lazy(() => import('./components/Pages').then((m) => ({ default: m.JournalArticle })));
 import type { Destination } from './data/destinations';
 import type { Theme } from './components/UniverseCanvas';
 
@@ -18,7 +26,15 @@ function initialTheme(): Theme {
   return 'dark';
 }
 
+function routeFromHash(): string {
+  const hash = window.location.hash.replace(/^#\/?/, '');
+  return hash === 'home' || hash === 'destinations' ? '' : hash;
+}
+
 export default function App() {
+  const [route, setRoute] = useState<string>(() =>
+    typeof window === 'undefined' ? '' : routeFromHash(),
+  );
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [entered, setEntered] = useState(false);
   const [selected, setSelected] = useState<Destination | null>(null);
@@ -78,7 +94,7 @@ export default function App() {
       });
     });
     return () => ctx.revert();
-  }, [reducedMotion]);
+  }, [reducedMotion, route]);
 
   const scrollTo = useCallback(
     (target: string) => {
@@ -97,38 +113,83 @@ export default function App() {
     setSelected((prev) => (prev?.id === d.id ? null : d));
   }, []);
 
+  const navigate = useCallback((next: string) => {
+    const target = next ? `#/${next}` : '#/';
+    if (window.location.hash === target) {
+      setRoute(next);
+      window.scrollTo({ top: 0 });
+    } else {
+      window.location.hash = target;
+    }
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => {
+      setRoute(routeFromHash());
+      window.scrollTo({ top: 0 });
+      if (lenisRef.current) lenisRef.current.scrollTo(0, { immediate: true });
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
   const handleChooseFromIndex = useCallback(
-    (d: Destination) => {
-      setSelected(d);
-      scrollTo('#home');
-    },
-    [scrollTo],
+    (d: Destination) => navigate(d.id),
+    [navigate],
   );
+
+  const pageProps = { navigate, theme, onToggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) };
+  const page = (() => {
+    switch (route) {
+      case 'creator-planet': return <CreatorPlanet {...pageProps} />;
+      case 'design-galaxy': return <DesignGalaxy {...pageProps} />;
+      case 'photography-world': return <PhotographyWorld {...pageProps} />;
+      case 'motion-moon': return <MotionMoon {...pageProps} />;
+      case 'future-lab': return <FutureLab {...pageProps} />;
+      case 'connection-portal': return <ConnectionPortal {...pageProps} />;
+      case 'journal': return <JournalIndex {...pageProps} />;
+      default:
+        if (route.startsWith('journal/')) {
+          return <JournalArticle slug={route.slice('journal/'.length)} {...pageProps} />;
+        }
+        return null;
+    }
+  })();
 
   return (
     <div>
       <Loader reducedMotion={reducedMotion} onDone={() => setEntered(true)} />
       <Cursor />
-      <Hero
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        entered={entered}
-        reducedMotion={reducedMotion}
-        selected={selected}
-        hoveredId={hoveredId}
-        onSelect={handleSelect}
-        onHover={setHoveredId}
-        onBeginJourney={() => scrollTo('#destinations')}
-        onViewInIndex={(d) => scrollTo(`#index-${d.id}`)}
-      />
-      <main style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
-        <Interlude />
-        <DestinationsIndex selectedId={selected?.id ?? null} onChoose={handleChooseFromIndex} />
-        <JournalPreview />
-      </main>
-      <div style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
-        <Footer />
-      </div>
+      {page ? (
+        <div style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
+          <Suspense fallback={null}>{page}</Suspense>
+          <Footer />
+        </div>
+      ) : (
+        <>
+          <Hero
+            theme={theme}
+            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            entered={entered}
+            reducedMotion={reducedMotion}
+            selected={selected}
+            hoveredId={hoveredId}
+            onSelect={handleSelect}
+            onHover={setHoveredId}
+            onBeginJourney={() => scrollTo('#destinations')}
+            onViewInIndex={(d) => scrollTo(`#index-${d.id}`)}
+            onEnter={(d) => navigate(d.id)}
+          />
+          <main style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
+            <Interlude />
+            <DestinationsIndex selectedId={selected?.id ?? null} onChoose={handleChooseFromIndex} />
+            <JournalPreview onRead={(slug) => navigate(`journal/${slug}`)} />
+          </main>
+          <div style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
+            <Footer />
+          </div>
+        </>
+      )}
     </div>
   );
 }

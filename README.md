@@ -15,30 +15,40 @@ typography, planets and her work.
 
 ## Current state
 
-**First production homepage preview** (awaiting Chetz's visual approval before
-remaining sections and backend are built):
+Homepage approved by Chetz and all sections built: Creator Planet (about,
+roles, services, tools), Design Galaxy (13 selected works, masonry +
+lightbox), Photography World (72 photographs, masonry + lightbox), Motion
+Moon (16 videos, posters, click-to-play), Future Lab (real GitHub repos),
+Journal (three complete articles), Connection Portal (real links, no
+form). GSAP/Lenis motion, custom cursor, light/dark themes persisted,
+mobile-responsive, reduced-motion, WebGL fallback, keyboard accessible.
+Media titles are neutral numbered labels until Chetz titles them in admin
+review — nothing is invented.
 
-- Cinematic loader (orbital ring, progress, skip, hard timeout)
-- Full-screen 3D hero recreating the reference composition: procedural
-  planets with fresnel atmospheres, ringed giant cropped bottom-right,
-  multi-layer parallax starfield, nebula sprites, orbital lines, labelled
-  planet navigation with hover/selected camera transitions
-- GSAP letter-by-letter hero entrance, Lenis smooth scrolling,
-  ScrollTrigger editorial reveals
-- Destinations index, Journal titles, footer with real links only
-- Light (warm editorial dawn) / dark (cosmic) themes, persisted
-- Custom cursor with magnetic CTA (fine pointers only)
-- Mobile-responsive, `prefers-reduced-motion` support, WebGL fallback
+## Media derivatives (important)
 
-Not yet built (by design, pending preview approval): the six destination
-sections with real Drive media, three full Journal articles, Google Drive
-sync + Supabase admin dashboard — see
-[`docs/drive-sync-architecture.md`](docs/drive-sync-architecture.md).
+Gallery media lives in Google Drive (`CHETZ — MEDIA MASTER`, source of
+truth). Optimised derivatives (WebP, MP4 + posters) are generated into
+`public/media/`, which is **gitignored**: this repo is pushed through a
+UTF-8-only connector, so ~100 binary derivatives cannot be committed here.
+`src/data/media-manifest.json` is committed and maps every item to its
+derivative paths and Drive file ID.
+
+- Local preview: run the pipeline in `docs/media-pipeline.md`
+  (`scripts/sync-media.mjs`) so `public/media/` exists, then `npm run dev`.
+- Production hosting needs Phase 6: derivatives in Supabase Storage / CDN
+  — see `docs/phase-6-setup.md` and `docs/drive-sync-architecture.md`.
+  A fresh clone without that step renders galleries without images; that
+  is a hosting step, not a code bug, and it is not faked.
+
+Planet textures are embedded as base64 modules in `src/assets/textures/*.ts`
+so the hero is self-contained from a fresh clone.
 
 ## Stack
 
 React + TypeScript + Vite · Tailwind CSS · Three.js + React Three Fiber +
 Drei · GSAP + ScrollTrigger · Lenis · (Phase 6) Supabase + Vercel.
+Supabase schema: `supabase/schema.sql`.
 
 ## Develop
 

@@ -52,6 +52,7 @@ interface HeroProps {
   onHover: (id: string | null) => void;
   onBeginJourney: () => void;
   onViewInIndex: (d: Destination) => void;
+  onEnter: (d: Destination) => void;
 }
 
 export default function Hero({
@@ -65,6 +66,7 @@ export default function Hero({
   onHover,
   onBeginJourney,
   onViewInIndex,
+  onEnter,
 }: HeroProps) {
   const rootRef = useRef<HTMLElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
@@ -270,14 +272,24 @@ export default function Hero({
             </p>
             <p className="font-display mt-2 text-xl font-light tracking-[0.22em]">{selected.name}</p>
             <p className="mt-1 text-sm font-light text-[var(--ink-soft)]">{selected.descriptor}</p>
-            <button
-              type="button"
-              className="mt-3 text-[0.62rem] tracking-[0.32em] text-[var(--ink-soft)] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:underline"
-              onClick={() => onViewInIndex(selected)}
-              data-cursor="button"
-            >
-              VIEW IN INDEX ↓
-            </button>
+            <div className="mt-4 flex flex-wrap items-center gap-5">
+              <button
+                type="button"
+                className="pill-cta"
+                onClick={() => onEnter(selected)}
+                data-cursor="button"
+              >
+                ENTER {selected.name} <span className="cta-arrow" aria-hidden="true">→</span>
+              </button>
+              <button
+                type="button"
+                className="text-[0.62rem] tracking-[0.32em] text-[var(--ink-soft)] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:underline"
+                onClick={() => onViewInIndex(selected)}
+                data-cursor="button"
+              >
+                VIEW IN INDEX ↓
+              </button>
+            </div>
           </>
         )}
       </div>

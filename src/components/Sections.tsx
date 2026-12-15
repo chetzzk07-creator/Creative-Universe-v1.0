@@ -1,4 +1,5 @@
-import { destinations, journalEntries, links, type Destination } from '../data/destinations';
+import { destinations, links, type Destination } from '../data/destinations';
+import { journalEntries } from '../data/journal';
 
 /**
  * Below-the-hero editorial sections for the homepage preview: the board's
@@ -71,19 +72,19 @@ export function DestinationsIndex({
               </span>
             </span>
             <span aria-hidden="true" className="text-lg font-light text-[var(--ink-faint)]">
-              {selectedId === d.id ? '●' : '→'}
+              {'→'}
             </span>
           </button>
         ))}
       </div>
       <p className="reveal mt-6 text-[0.62rem] leading-relaxed tracking-[0.22em] text-[var(--ink-faint)] uppercase">
-        Select a destination to travel to its planet above.
+        Select a destination to enter its planet.
       </p>
     </section>
   );
 }
 
-export function JournalPreview() {
+export function JournalPreview({ onRead }: { onRead: (slug: string) => void }) {
   return (
     <section id="journal" aria-label="Journal — Thoughts from Space" className="relative px-[6%] pb-28 sm:pb-36">
       <p className="eyebrow reveal">Journal — Thoughts from Space</p>
@@ -96,18 +97,21 @@ export function JournalPreview() {
       <div className="mt-12 grid gap-px overflow-hidden rounded-sm border border-[var(--hairline)] bg-[var(--hairline)] md:grid-cols-3">
         {journalEntries.map((entry) => (
           <article
-            key={entry.index}
+            key={entry.slug}
             className="reveal bg-[var(--charcoal)] p-8 transition-colors duration-700"
           >
             <p className="text-[0.62rem] tracking-[0.4em] text-[var(--ink-faint)]">
-              ENTRY {entry.index}
+              ENTRY {entry.number} · {entry.readingTime}
             </p>
             <h3 className="font-display mt-5 text-lg leading-snug font-light tracking-[0.16em]">
-              {entry.title}
+              {entry.title.toUpperCase()}
             </h3>
             <p className="mt-3 text-sm leading-relaxed font-light text-[var(--ink-soft)]">
-              {entry.descriptor}
+              {entry.subtitle}
             </p>
+            <button type="button" className="lab-link" onClick={() => onRead(entry.slug)} data-cursor="button">
+              READ STORY →
+            </button>
           </article>
         ))}
       </div>

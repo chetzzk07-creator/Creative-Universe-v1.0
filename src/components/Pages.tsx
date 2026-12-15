@@ -1,0 +1,576 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { destinations, links } from '../data/destinations';
+import { journalEntries, type JournalEntry } from '../data/journal';
+import manifest from '../data/media-manifest.json';
+import creatorTex from '../assets/textures/creator';
+import designTex from '../assets/textures/design';
+import photographyTex from '../assets/textures/photography';
+import motionTex from '../assets/textures/motion';
+import futureTex from '../assets/textures/future';
+import amberTex from '../assets/textures/amber';
+
+export interface MediaItem {
+  id: string;
+  section: 'design' | 'photography' | 'motion';
+  title: string;
+  driveFileId: string;
+  width?: number;
+  height?: number;
+  thumb?: string;
+  large?: string;
+  poster?: string;
+  video?: string;
+  durationSec?: number;
+}
+
+const items = (manifest as { items: MediaItem[] }).items;
+const bySection = (s: MediaItem['section']) => items.filter((i) => i.section === s);
+
+const planetArt: Record<string, string> = {
+  'creator-planet': creatorTex,
+  'design-galaxy': designTex,
+  'photography-world': photographyTex,
+  'motion-moon': motionTex,
+  'future-lab': futureTex,
+  'connection-portal': amberTex,
+};
+
+export type Navigate = (route: string) => void;
+export interface PageProps { navigate: Navigate; theme: 'dark' | 'light'; onToggleTheme: () => void; }
+
+function PageShell({
+  id,
+  eyebrow,
+  title,
+  descriptor,
+  navigate,
+  theme,
+  onToggleTheme,
+  children,
+}: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  descriptor: string;
+  navigate: Navigate;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
+  children: React.ReactNode;
+}) {
+  const dest = destinations.find((d) => d.id === id);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!rootRef.current) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '.page-anim',
+        { opacity: 0, y: 36 },
+        { opacity: 1, y: 0, duration: 1, stagger: 0.12, ease: 'power3.out' },
+      );
+      gsap.fromTo(
+        '.page-planet',
+        { scale: 0.82, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 1.6, ease: 'power3.out' },
+      );
+    }, rootRef);
+    return () => ctx.revert();
+  }, [id]);
+
+  return (
+    <div ref={rootRef} className="page-shell">
+      <nav className="page-nav" aria-label="Universe navigation">
+        <button type="button" className="page-wordmark" onClick={() => navigate('')} data-cursor="button">
+          <span className="font-display block text-[0.95rem] font-light tracking-[0.38em]">CHETZ</span>
+          <span className="mt-0.5 block text-[0.48rem] tracking-[0.52em] text-[var(--ink-faint)]">
+            CREATIVE UNIVERSE
+          </span>
+        </button>
+        <div className="page-nav-links">
+          {destinations.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => navigate(d.id)}
+              aria-current={d.id === id ? 'page' : undefined}
+              className={d.id === id ? 'is-active' : ''}
+              data-cursor="button"
+            >
+              {d.index} {d.name}
+            </button>
+          ))}
+          <button type="button" onClick={onToggleTheme} aria-pressed={theme === 'light'}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} universe`} data-cursor="button">
+            {theme === 'dark' ? 'LIGHT ○' : '● DARK'}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('journal')}
+            aria-current={id === 'journal' ? 'page' : undefined}
+            className={id === 'journal' ? 'is-active' : ''}
+            data-cursor="button"
+          >
+            JOURNAL
+          </button>
+        </div>
+      </nav>
+
+      <header className="page-hero">
+        <div>
+          <p className="eyebrow page-anim">{eyebrow}</p>
+          <h1 className="font-display page-anim page-title">{title}</h1>
+          <p className="page-anim mt-4 max-w-xl text-base font-light leading-relaxed text-[var(--ink-soft)]">
+            {descriptor}
+          </p>
+          <button
+            type="button"
+            className="page-anim mt-8 text-[0.62rem] tracking-[0.32em] text-[var(--ink-soft)] underline-offset-4 hover:text-[var(--ink)] hover:underline"
+            onClick={() => navigate('')}
+            data-cursor="button"
+          >
+            ← BACK TO THE UNIVERSE
+          </button>
+        </div>
+        {dest && (
+          <div
+            className="page-planet"
+            aria-hidden="true"
+            style={{
+              backgroundImage: `url(${planetArt[id]})`,
+              boxShadow: `0 0 90px ${dest.glow}55, inset -40px -30px 80px rgba(0,0,0,0.75)`,
+            }}
+          />
+        )}
+      </header>
+      <main className="page-body">{children}</main>
+    </div>
+  );
+}
+
+/* ---------------- Creator Planet ---------------- */
+
+const roles = [
+  'Graphic Designer',
+  'Social Media Creative',
+  'Social Media Manager',
+  'Brand Creative',
+  'Visual Storyteller',
+  'Mobile Photographer',
+  'AI Creative Experimenter',
+];
+const services = [
+  'Graphic design',
+  'Advertisements',
+  'Posters & flyers',
+  'Invitations',
+  'Branding',
+  'Social media campaigns',
+  'Product advertisements',
+  'Photography & photo editing',
+  'Reels & video creatives',
+  'AI-assisted visual content',
+];
+const tools = ['Canva', 'Canva Pro', 'Lightroom', 'AI creative platforms'];
+
+export function CreatorPlanet({ navigate, theme, onToggleTheme }: PageProps) {
+  return (
+    <PageShell
+      id="creator-planet"
+      eyebrow="01 — Creator Planet"
+      title="ABOUT THE CREATOR"
+      descriptor="Chetana Kamble — Chetz. A multidisciplinary creative professional exploring graphic design, branding, social media creativity, visual storytelling, photography, AI-assisted creative production and digital experimentation."
+      navigate={navigate}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+    >
+      <section className="page-section">
+        <h2 className="font-editorial page-h2 italic">Designing attention, not just graphics.</h2>
+        <p className="page-copy">
+          I love exploring visual ideas, experimenting with technology, learning new creative
+          techniques and turning ordinary concepts into visually interesting experiences. This
+          universe is how I organise that practice: every planet is a different side of my
+          creativity, and every project is an idea made visible.
+        </p>
+        <p className="page-copy">
+          My philosophy is simple — <strong>CREATE. EXPLORE. CONNECT. EVOLVE.</strong> I want to
+          work with creative agencies, brands, clients, recruiters and collaborators, including
+          international opportunities, and to keep growing as a creator who can imagine an idea,
+          design it, communicate it, build it and bring it to life.
+        </p>
+      </section>
+      <section className="page-section">
+        <p className="eyebrow">Professional identity</p>
+        <div className="chip-row">
+          {roles.map((r) => (
+            <span key={r} className="chip">{r}</span>
+          ))}
+        </div>
+      </section>
+      <section className="page-section">
+        <p className="eyebrow">Services</p>
+        <div className="chip-row">
+          {services.map((s) => (
+            <span key={s} className="chip">{s}</span>
+          ))}
+        </div>
+      </section>
+      <section className="page-section">
+        <p className="eyebrow">Creative tools</p>
+        <div className="chip-row">
+          {tools.map((t) => (
+            <span key={t} className="chip">{t}</span>
+          ))}
+        </div>
+        <button type="button" className="pill-cta mt-12" onClick={() => navigate('connection-portal')} data-cursor="button">
+          CONNECT WITH ME <span className="cta-arrow" aria-hidden="true">→</span>
+        </button>
+      </section>
+    </PageShell>
+  );
+}
+
+/* ---------------- Galleries + lightbox ---------------- */
+
+function Lightbox({
+  list,
+  index,
+  onClose,
+  onStep,
+}: {
+  list: MediaItem[];
+  index: number;
+  onClose: () => void;
+  onStep: (dir: 1 | -1) => void;
+}) {
+  const item = list[index];
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight') onStep(1);
+      if (e.key === 'ArrowLeft') onStep(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, onStep]);
+  if (!item) return null;
+  return (
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={`${item.title} — fullscreen view`} onClick={onClose}>
+      <button ref={closeRef} type="button" className="lightbox-close" onClick={onClose} aria-label="Close fullscreen view" data-cursor="button">
+        ✕
+      </button>
+      <button type="button" className="lightbox-nav prev" aria-label="Previous image" data-cursor="button"
+        onClick={(e) => { e.stopPropagation(); onStep(-1); }}>←</button>
+      <figure onClick={(e) => e.stopPropagation()}>
+        <img src={item.large ?? item.thumb} alt={item.title} />
+        <figcaption>
+          {item.title} · {index + 1} / {list.length}
+        </figcaption>
+      </figure>
+      <button type="button" className="lightbox-nav next" aria-label="Next image" data-cursor="button"
+        onClick={(e) => { e.stopPropagation(); onStep(1); }}>→</button>
+    </div>
+  );
+}
+
+function Gallery({ section, label }: { section: 'design' | 'photography'; label: string }) {
+  const list = useMemo(() => bySection(section), [section]);
+  const [open, setOpen] = useState<number | null>(null);
+  const step = useCallback(
+    (dir: 1 | -1) => setOpen((cur) => (cur === null ? cur : (cur + dir + list.length) % list.length)),
+    [list.length],
+  );
+  return (
+    <>
+      <p className="eyebrow mb-8">
+        {list.length} {label} — select any piece to view fullscreen
+      </p>
+      <div className="masonry">
+        {list.map((item, i) => (
+          <button
+            key={item.id}
+            type="button"
+            className="masonry-item"
+            onClick={() => setOpen(i)}
+            aria-label={`View ${item.title} fullscreen`}
+            data-cursor="image"
+          >
+            <img
+              src={item.thumb}
+              alt={item.title}
+              loading="lazy"
+              width={item.width}
+              height={item.height}
+            />
+            <span className="masonry-caption">{item.title}</span>
+          </button>
+        ))}
+      </div>
+      {open !== null && (
+        <Lightbox list={list} index={open} onClose={() => setOpen(null)} onStep={step} />
+      )}
+    </>
+  );
+}
+
+export function DesignGalaxy({ navigate, theme, onToggleTheme }: PageProps) {
+  return (
+    <PageShell
+      id="design-galaxy"
+      eyebrow="02 — Design Galaxy"
+      title="DESIGN GALAXY"
+      descriptor="Graphic design that connects ideas to life — branding, social media creatives, posters, advertisements and campaign work from my selected collection."
+      navigate={navigate}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+    >
+      <Gallery section="design" label="selected works" />
+    </PageShell>
+  );
+}
+
+export function PhotographyWorld({ navigate, theme, onToggleTheme }: PageProps) {
+  return (
+    <PageShell
+      id="photography-world"
+      eyebrow="03 — Photography World"
+      title="PHOTOGRAPHY WORLD"
+      descriptor="Photos that tell stories — mobile photography, everyday observations, travel frames and Lightroom edits. Shot by still, kept frame by frame."
+      navigate={navigate}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+    >
+      <Gallery section="photography" label="photographs" />
+    </PageShell>
+  );
+}
+
+/* ---------------- Motion Moon ---------------- */
+
+function MotionCard({ item }: { item: MediaItem }) {
+  const [playing, setPlaying] = useState(false);
+  return (
+    <article className="motion-card">
+      {playing ? (
+        <video src={item.video} poster={item.poster} controls autoPlay playsInline preload="auto" aria-label={item.title} />
+      ) : (
+        <button type="button" className="motion-poster" onClick={() => setPlaying(true)}
+          aria-label={`Play ${item.title}`} data-cursor="button">
+          <img src={item.poster} alt="" loading="lazy" />
+          <span className="motion-play" aria-hidden="true">▶</span>
+        </button>
+      )}
+      <p className="motion-title">
+        {item.title}
+        {item.durationSec ? <span> · {Math.round(item.durationSec)}s</span> : null}
+      </p>
+    </article>
+  );
+}
+
+export function MotionMoon({ navigate, theme, onToggleTheme }: PageProps) {
+  const list = bySection('motion');
+  return (
+    <PageShell
+      id="motion-moon"
+      eyebrow="04 — Motion Moon"
+      title="MOTION MOON"
+      descriptor="Videos & motion work — reels, promotional videos, AI video creatives and experimental short-form storytelling. Select a poster to play."
+      navigate={navigate}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+    >
+      <p className="eyebrow mb-8">{list.length} videos</p>
+      <div className="motion-grid">
+        {list.map((item) => (
+          <MotionCard key={item.id} item={item} />
+        ))}
+      </div>
+    </PageShell>
+  );
+}
+
+/* ---------------- Future Lab ---------------- */
+
+const repos = [
+  {
+    name: 'Creative-Universe-v1.0',
+    url: 'https://github.com/chetzzk07-creator/Creative-Universe-v1.0',
+    description:
+      'This universe itself — the immersive, cinematic, interactive portfolio you are exploring right now, built with React, Three.js and GSAP.',
+    tag: 'This website',
+  },
+  {
+    name: 'chetana-portfolio',
+    url: 'https://github.com/chetzzk07-creator/chetana-portfolio',
+    description:
+      'A creative graphic design portfolio showcasing branding, visual design, social media creatives, photography, and AI-powered visual projects.',
+    tag: 'Portfolio experiment',
+  },
+  {
+    name: 'chetzzk07-creator.github.io',
+    url: 'https://github.com/chetzzk07-creator/chetzzk07-creator.github.io',
+    description:
+      'My GitHub Pages site — an earlier home for my work on the web, kept live as part of the journey.',
+    tag: 'GitHub Pages',
+  },
+];
+
+export function FutureLab({ navigate, theme, onToggleTheme }: PageProps) {
+  return (
+    <PageShell
+      id="future-lab"
+      eyebrow="05 — Future Lab"
+      title="FUTURE LAB"
+      descriptor="Experiments & concepts — websites, GitHub projects, prototypes and interactive ideas. Real repositories, real links, always evolving."
+      navigate={navigate}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+    >
+      <div className="lab-grid">
+        {repos.map((repo) => (
+          <article key={repo.name} className="lab-card">
+            <div className="lab-browser" aria-hidden="true">
+              <span /><span /><span />
+              <p>github.com/chetzzk07-creator/{repo.name}</p>
+            </div>
+            <p className="eyebrow mt-6">{repo.tag}</p>
+            <h2 className="font-display mt-3 text-xl font-light tracking-[0.14em]">{repo.name}</h2>
+            <p className="mt-3 text-sm font-light leading-relaxed text-[var(--ink-soft)]">{repo.description}</p>
+            <a className="lab-link" href={repo.url} target="_blank" rel="noreferrer" data-cursor="button">
+              OPEN REPOSITORY →
+            </a>
+          </article>
+        ))}
+      </div>
+      <p className="page-copy mt-12">
+        More experiments are always in orbit. Follow the building in public on{' '}
+        <a className="footer-link" href="https://github.com/chetzzk07-creator" target="_blank" rel="noreferrer">
+          GitHub — chetzzk07-creator
+        </a>
+        .
+      </p>
+    </PageShell>
+  );
+}
+
+/* ---------------- Journal ---------------- */
+
+const coverArt: Record<string, string> = { amber: amberTex, violet: designTex, blue: photographyTex };
+
+function JournalCover({ entry, large }: { entry: JournalEntry; large?: boolean }) {
+  return (
+    <div className={`journal-cover${large ? ' is-large' : ''}`} aria-hidden="true">
+      <img src={coverArt[entry.accent]} alt="" />
+      <span className="journal-cover-shade" />
+      <span className="journal-cover-entry">ENTRY {entry.number}</span>
+    </div>
+  );
+}
+
+export function JournalIndex({ navigate, theme, onToggleTheme }: PageProps) {
+  return (
+    <PageShell
+      id="journal"
+      eyebrow="Journal — Thoughts from Space"
+      title="JOURNAL"
+      descriptor="Stories, ideas & inspirations from my creative journey — the thinking behind the work, written from inside the universe."
+      navigate={navigate}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+    >
+      <div className="journal-grid">
+        {journalEntries.map((entry) => (
+          <article key={entry.slug} className="journal-card">
+            <JournalCover entry={entry} />
+            <p className="eyebrow mt-6">Entry {entry.number} · {entry.readingTime}</p>
+            <h2 className="font-editorial mt-3 text-2xl italic">{entry.title}</h2>
+            <p className="mt-3 text-sm font-light leading-relaxed text-[var(--ink-soft)]">{entry.subtitle}</p>
+            <button type="button" className="lab-link" onClick={() => navigate(`journal/${entry.slug}`)} data-cursor="button">
+              READ STORY →
+            </button>
+          </article>
+        ))}
+      </div>
+    </PageShell>
+  );
+}
+
+export function JournalArticle({ slug, navigate, theme, onToggleTheme }: { slug: string } & PageProps) {
+  const entry = journalEntries.find((e) => e.slug === slug) ?? journalEntries[0];
+  return (
+    <PageShell
+      id="journal"
+      eyebrow={`Journal — Entry ${entry.number} · ${entry.readingTime}`}
+      title={entry.title.toUpperCase()}
+      descriptor={entry.subtitle}
+      navigate={navigate}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+    >
+      <JournalCover entry={entry} large />
+      <article className="article-body">
+        {entry.intro.map((p, i) => (
+          <p key={i} className={i === 0 ? 'article-lede' : undefined}>{p}</p>
+        ))}
+        {entry.sections.map((section) => (
+          <section key={section.heading}>
+            <h2 className="font-editorial article-h2 italic">{section.heading}</h2>
+            {section.paragraphs.map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
+          </section>
+        ))}
+        <p className="article-closing">{entry.closing}</p>
+        <p className="eyebrow mt-14">Create. Explore. Connect. Evolve.</p>
+        <div className="mt-8 flex flex-wrap gap-4">
+          <button type="button" className="pill-cta" onClick={() => navigate('journal')} data-cursor="button">
+            ALL STORIES <span className="cta-arrow" aria-hidden="true">→</span>
+          </button>
+          <button type="button" className="pill-cta" onClick={() => navigate('')} data-cursor="button">
+            BACK TO THE UNIVERSE <span className="cta-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </article>
+    </PageShell>
+  );
+}
+
+/* ---------------- Connection Portal ---------------- */
+
+export function ConnectionPortal({ navigate, theme, onToggleTheme }: PageProps) {
+  return (
+    <PageShell
+      id="connection-portal"
+      eyebrow="06 — Connection Portal"
+      title="CONNECTION PORTAL"
+      descriptor="Let's connect — for agencies, brands, clients, recruiters, collaborators and international opportunities."
+      navigate={navigate}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+    >
+      <h2 className="font-editorial page-h2 italic">Let&apos;s create something amazing together.</h2>
+      <ul className="connect-list">
+        {links.map((link) => (
+          <li key={link.href}>
+            <a
+              href={link.href}
+              target={link.href.startsWith('http') ? '_blank' : undefined}
+              rel={link.href.startsWith('http') ? 'noreferrer' : undefined}
+              data-cursor="button"
+            >
+              <span>{link.label}</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="page-copy mt-12">
+        Designing attention, not just graphics. Create. Explore. Connect. Evolve.
+      </p>
+    </PageShell>
+  );
+}
