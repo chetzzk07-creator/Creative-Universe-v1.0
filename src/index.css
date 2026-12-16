@@ -610,3 +610,20 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
 }
 
 .page-title:focus { outline: none; }
+
+/* ---------- Cinematic intro ---------- */
+.intro-root { position: fixed; inset: 0; z-index: 95; overflow: hidden; will-change: opacity, transform, filter; }
+.intro-fallback { position: absolute; inset: 0; background: radial-gradient(600px 400px at 50% 45%, rgba(240,120,67,0.22), transparent 65%), radial-gradient(800px 500px at 78% 80%, rgba(118,84,168,0.25), transparent 65%); }
+.intro-brand { position: absolute; left: 7.5%; top: 30%; z-index: 3; pointer-events: none; max-width: 86vw; }
+.intro-brand-eyebrow { font-size: 0.62rem; letter-spacing: 0.52em; color: var(--ink-soft); text-transform: uppercase; margin-bottom: 0.9rem; }
+.intro-title-img { width: clamp(17rem, 34vw, 31rem); margin: 0 0 0.2rem -0.5rem; }
+.intro-brand-sub { font-family: "Space Grotesk", sans-serif; font-weight: 300; font-size: clamp(0.95rem, 2.1vw, 1.55rem); letter-spacing: 0.44em; color: var(--ink); margin-top: 1.1rem; }
+.intro-brand-philosophy { font-size: 0.62rem; letter-spacing: 0.4em; color: var(--ink-soft); margin-top: 1rem; }
+.intro-stage { position: absolute; left: 5%; bottom: 2rem; z-index: 3; font-size: 0.58rem; letter-spacing: 0.42em; color: var(--ink-faint); }
+.intro-skip { position: absolute; right: 5%; bottom: 1.4rem; z-index: 4; min-height: 44px; padding: 0.45rem 1.4rem; border: 1px solid var(--hairline); border-radius: 9999px; font-family: "Space Grotesk", sans-serif; font-size: 0.6rem; letter-spacing: 0.34em; color: var(--ink-soft); background: transparent; cursor: pointer; transition: border-color 0.3s ease, color 0.3s ease; }
+.intro-skip:hover, .intro-skip:focus-visible { border-color: var(--ink-soft); color: var(--ink); }
+@media (max-width: 767px) {
+  .intro-brand { left: 7%; top: 17%; }
+  .intro-title-img { width: min(76vw, 21rem); }
+  .intro-stage { display: none; }
+}

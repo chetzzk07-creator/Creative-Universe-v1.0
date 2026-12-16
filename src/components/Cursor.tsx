@@ -47,6 +47,7 @@ export default function Cursor({ theme }: { theme: Theme }) {
     let visible = false;
     let interactive = false;
     const particles: Particle[] = [];
+    const ripples: { x: number; y: number; life: number }[] = [];
     const MAX = 240;
     const HUES = [38, 265, 215, 330, 48]; // gold, violet, blue, coral, amber
 
@@ -83,7 +84,7 @@ export default function Cursor({ theme }: { theme: Theme }) {
       interactive = Boolean(target?.closest('a, button, [data-cursor]'));
       ring.dataset.active = interactive ? 'true' : 'false';
     };
-    const onDown = () => { for (let i = 0; i < 26; i++) spawn(true, 0); };
+    const onDown = () => { for (let i = 0; i < 26; i++) spawn(true, 0); ripples.push({ x, y, life: 0 }); };
 
     const loop = () => {
       rx += (x - rx) * 0.16;
@@ -136,6 +137,19 @@ export default function Cursor({ theme }: { theme: Theme }) {
           ctx.moveTo(p.x, p.y - s); ctx.lineTo(p.x, p.y + s);
           ctx.stroke();
         }
+      }
+      // Blueprint click ripple: expanding translucent cosmic ring.
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.life++;
+        const t = rp.life / 46;
+        if (t >= 1) { ripples.splice(i, 1); continue; }
+        const r = 12 + t * 74;
+        ctx.strokeStyle = `hsla(32, 95%, ${dark ? 78 : 48}%, ${(1 - t) * 0.55})`;
+        ctx.lineWidth = 1.6 * (1 - t) + 0.4;
+        ctx.beginPath(); ctx.arc(rp.x, rp.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `hsla(265, 90%, ${dark ? 80 : 52}%, ${(1 - t) * 0.32})`;
+        ctx.beginPath(); ctx.arc(rp.x, rp.y, r * 0.72, 0, Math.PI * 2); ctx.stroke();
       }
       raf = requestAnimationFrame(loop);
     };

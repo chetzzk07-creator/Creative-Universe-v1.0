@@ -43,6 +43,7 @@ interface SceneProps {
   selectedId: string | null;
   hoveredId: string | null;
   labelsVisible: boolean;
+  paused?: boolean;
   reducedMotion: boolean;
   onSelect: (d: Destination) => void;
   onHover: (id: string | null) => void;
@@ -647,6 +648,7 @@ function Planet({
   selected: boolean;
   hovered: boolean;
   labelsVisible: boolean;
+  paused?: boolean;
   labelDelay: number;
   reducedMotion: boolean;
   onSelect: (d: Destination) => void;
@@ -1249,6 +1251,7 @@ function Scene(props: SceneProps) {
 export default function UniverseCanvas(props: SceneProps) {
   return (
     <Canvas
+      frameloop={props.paused ? 'never' : 'always'}
       dpr={[1, 1.75]}
       camera={{ position: [0, 0, 10], fov: 45, near: 0.1, far: 80 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}

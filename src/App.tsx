@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import Hero from './components/Hero';
-import Loader from './components/Loader';
+import Intro from './components/Intro';
 import Cursor from './components/Cursor';
 import ScrollCosmos, { OrbitalProgress } from './components/ScrollCosmos';
 import { DestinationsIndex, Footer, Interlude, JournalPreview } from './components/Sections';
@@ -187,7 +187,7 @@ export default function App() {
 
   return (
     <div>
-      <Loader reducedMotion={reducedMotion} onDone={() => setEntered(true)} />
+      <Intro theme={theme} reducedMotion={reducedMotion} onDone={() => setEntered(true)} />
       <Cursor theme={theme} />
       <ScrollCosmos theme={theme} reducedMotion={reducedMotion} />
       <OrbitalProgress />

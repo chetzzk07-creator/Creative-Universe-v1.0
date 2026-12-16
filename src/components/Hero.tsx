@@ -177,6 +177,7 @@ export default function Hero({
               selectedId={selected?.id ?? null}
               hoveredId={hoveredId}
               labelsVisible={entered}
+              paused={!entered}
               reducedMotion={reducedMotion}
               onSelect={onSelect}
               onHover={onHover}
