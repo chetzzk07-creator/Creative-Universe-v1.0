@@ -247,18 +247,17 @@ export default function Hero({
         <p className="eyebrow hero-anim hero-eyebrow opacity-0">Welcome to</p>
         <h1 className="sr-only">CHETZ</h1>
         <div className="hero-anim hero-title-wrap opacity-0">
-          <img
-            src={chetzTitle}
-            alt=""
+          <div
             aria-hidden="true"
             className="hero-title-img"
-            width={1319}
-            height={683}
-            fetchPriority="high"
+            style={{
+              WebkitMaskImage: `url(${chetzTitle})`,
+              maskImage: `url(${chetzTitle})`,
+            }}
           />
         </div>
         <p
-          className="font-display hero-anim hero-sub mt-2 font-light uppercase opacity-0"
+          className="font-display hero-anim hero-sub mt-5 font-light uppercase opacity-0"
           style={{ fontSize: 'clamp(0.95rem, 2.1vw, 1.55rem)', letterSpacing: '0.44em' }}
         >
           Creative Universe
@@ -273,10 +272,10 @@ export default function Hero({
           }}
           aria-hidden={selected ? true : undefined}
         >
-        <p className="hero-anim hero-desc mt-6 max-w-[15.5rem] text-[0.66rem] sm:max-w-[21rem] font-light leading-[1.9] tracking-[0.3em] text-[var(--ink-soft)] uppercase opacity-0">
+        <p className="hero-anim hero-desc mt-8 max-w-[15.5rem] text-[0.66rem] sm:max-w-[21rem] font-light leading-[1.9] tracking-[0.3em] text-[var(--ink-soft)] uppercase opacity-0">
           A journey through creativity, design, photography &amp; motion.
         </p>
-        <div className="hero-anim hero-cta-wrap mt-9 opacity-0">
+        <div className="hero-anim hero-cta-wrap mt-10 opacity-0">
           <button
             ref={ctaRef}
             type="button"
