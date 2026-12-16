@@ -1,6 +1,10 @@
 import { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 import type { Destination } from '../data/destinations';
+import chetzTitle from '../assets/chetz-title-dark';
 import type { Theme } from './UniverseCanvas';
 
 const UniverseCanvas = lazy(() => import('./UniverseCanvas'));
@@ -87,9 +91,9 @@ export default function Hero({
         { opacity: 1, y: 0, letterSpacing: '0.42em', duration: 1.1 },
       )
         .fromTo(
-          '.hero-letter',
-          { opacity: 0, y: 70, rotateX: 55 },
-          { opacity: 1, y: 0, rotateX: 0, duration: 1.25, stagger: 0.09, ease: 'power4.out' },
+          '.hero-title-wrap',
+          { opacity: 0, y: 46, scale: 1.06, filter: 'blur(26px)' },
+          { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 1.6, ease: 'power3.out' },
           '-=0.65',
         )
         .fromTo(
@@ -122,6 +126,28 @@ export default function Hero({
           { opacity: 1, duration: 1 },
           '-=0.5',
         );
+    }, rootRef);
+    return () => ctx.revert();
+  }, [entered, reducedMotion]);
+
+  // Scroll journey: camera pushes into the universe as you leave the hero —
+  // canvas scales/drifts, text column recedes with blur (decorative layers
+  // only, per UI/UX guidance; controls stay put while hero is in view).
+  useEffect(() => {
+    if (!entered || reducedMotion || !rootRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.to('.hero-canvas-wrap', {
+        scale: 1.14, yPercent: 6, ease: 'none',
+        scrollTrigger: { trigger: rootRef.current, start: 'top top', end: 'bottom top', scrub: 0.6 },
+      });
+      gsap.to('.hero-text-col', {
+        yPercent: -16, opacity: 0.12, filter: 'blur(6px)', ease: 'none',
+        scrollTrigger: { trigger: rootRef.current, start: 'top top', end: '72% top', scrub: 0.6 },
+      });
+      gsap.to('.hero-foot', {
+        opacity: 0, ease: 'none',
+        scrollTrigger: { trigger: rootRef.current, start: 'top top', end: '30% top', scrub: true },
+      });
     }, rootRef);
     return () => ctx.revert();
   }, [entered, reducedMotion]);
@@ -217,25 +243,36 @@ export default function Hero({
       </div>
 
       {/* Left text column — the board's hierarchy and scale contrast */}
-      <div className="absolute left-[7%] top-[12%] z-10 sm:left-[7.5%] sm:top-[33.5%]">
+      <div className="hero-text-col absolute left-[7%] top-[11%] z-10 sm:left-[7.5%] sm:top-[31%]">
         <p className="eyebrow hero-anim hero-eyebrow opacity-0">Welcome to</p>
-        <h1
-          className="font-display mt-3 font-light leading-[0.95] tracking-[0.04em]"
-          style={{ fontSize: 'clamp(3.3rem, 7.6vw, 7.2rem)', perspective: '700px', whiteSpace: 'nowrap' }}
-          aria-label="CHETZ"
-        >
-          {'CHETZ'.split('').map((letter, i) => (
-            <span key={i} aria-hidden="true" className="hero-anim hero-letter inline-block opacity-0">
-              {letter}
-            </span>
-          ))}
-        </h1>
+        <h1 className="sr-only">CHETZ</h1>
+        <div className="hero-anim hero-title-wrap opacity-0">
+          <img
+            src={chetzTitle}
+            alt=""
+            aria-hidden="true"
+            className="hero-title-img"
+            width={1319}
+            height={683}
+            fetchPriority="high"
+          />
+        </div>
         <p
           className="font-display hero-anim hero-sub mt-2 font-light uppercase opacity-0"
           style={{ fontSize: 'clamp(0.95rem, 2.1vw, 1.55rem)', letterSpacing: '0.44em' }}
         >
           Creative Universe
         </p>
+        <div
+          className="hero-desc-wrap"
+          style={{
+            opacity: selected ? 0 : 1,
+            transform: selected ? 'translateY(10px)' : 'translateY(0)',
+            visibility: selected ? 'hidden' : 'visible',
+            pointerEvents: selected ? 'none' : 'auto',
+          }}
+          aria-hidden={selected ? true : undefined}
+        >
         <p className="hero-anim hero-desc mt-6 max-w-[15.5rem] text-[0.66rem] sm:max-w-[21rem] font-light leading-[1.9] tracking-[0.3em] text-[var(--ink-soft)] uppercase opacity-0">
           A journey through creativity, design, photography &amp; motion.
         </p>
@@ -253,12 +290,13 @@ export default function Hero({
             <span className="cta-arrow" aria-hidden="true">→</span>
           </button>
         </div>
+        </div>
       </div>
 
       {/* Selected destination info line */}
       <div
         aria-live="polite"
-        className="absolute bottom-24 left-[6%] z-10 max-w-sm transition-all duration-700 sm:bottom-20"
+        className="selected-panel"
         style={{
           opacity: selected ? 1 : 0,
           transform: selected ? 'translateY(0)' : 'translateY(14px)',
@@ -267,6 +305,15 @@ export default function Hero({
       >
         {selected && (
           <>
+            <button
+              type="button"
+              className="selected-close"
+              onClick={() => onSelect(selected)}
+              aria-label={`Close ${selected.name} selection`}
+              data-cursor="button"
+            >
+              ×
+            </button>
             <p className="eyebrow" style={{ color: selected.glow }}>
               {selected.index} — Destination selected
             </p>
@@ -295,7 +342,7 @@ export default function Hero({
       </div>
 
       {/* Scroll hint */}
-      <div className="hero-anim hero-foot absolute bottom-7 left-[6%] z-10 hidden items-center gap-4 opacity-0 sm:flex">
+      <div className="hero-anim hero-foot absolute bottom-7 left-[6%] z-10 hidden items-center gap-4 opacity-0 sm:flex" style={selected ? { visibility: 'hidden' } : undefined}>
         <span className="scroll-hint-line" aria-hidden="true" />
         <span className="text-[0.56rem] tracking-[0.44em] text-[var(--ink-faint)] uppercase">
           Scroll to explore

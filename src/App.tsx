@@ -5,6 +5,7 @@ import Lenis from 'lenis';
 import Hero from './components/Hero';
 import Loader from './components/Loader';
 import Cursor from './components/Cursor';
+import ScrollCosmos, { OrbitalProgress } from './components/ScrollCosmos';
 import { DestinationsIndex, Footer, Interlude, JournalPreview } from './components/Sections';
 const CreatorPlanet = lazy(() => import('./components/Pages').then((m) => ({ default: m.CreatorPlanet })));
 const DesignGalaxy = lazy(() => import('./components/Pages').then((m) => ({ default: m.DesignGalaxy })));
@@ -80,15 +81,19 @@ export default function App() {
     if (reducedMotion) return;
     const ctx = gsap.context(() => {
       gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
+        // Cosmic reveal: rise + de-blur + clip sweep, like emerging from nebula.
         gsap.fromTo(
           el,
-          { opacity: 0, y: 44 },
+          { opacity: 0, y: 64, scale: 0.985, filter: 'blur(10px)', clipPath: 'inset(12% 0% 0% 0%)' },
           {
             opacity: 1,
             y: 0,
-            duration: 1.1,
+            scale: 1,
+            filter: 'blur(0px)',
+            clipPath: 'inset(0% 0% 0% 0%)',
+            duration: 1.25,
             ease: 'power3.out',
-            scrollTrigger: { trigger: el, start: 'top 88%' },
+            scrollTrigger: { trigger: el, start: 'top 90%' },
           },
         );
       });
@@ -122,6 +127,30 @@ export default function App() {
       window.location.hash = target;
     }
   }, []);
+
+  // Per-route document title + move focus to the page heading.
+  useEffect(() => {
+    const titles: Record<string, string> = {
+      '': 'CHETZ CREATIVE UNIVERSE — Designing Attention, Not Just Graphics',
+      'creator-planet': 'Creator Planet — CHETZ CREATIVE UNIVERSE',
+      'design-galaxy': 'Design Galaxy — CHETZ CREATIVE UNIVERSE',
+      'photography-world': 'Photography World — CHETZ CREATIVE UNIVERSE',
+      'motion-moon': 'Motion Moon — CHETZ CREATIVE UNIVERSE',
+      'future-lab': 'Future Lab — CHETZ CREATIVE UNIVERSE',
+      'connection-portal': 'Connection Portal — CHETZ CREATIVE UNIVERSE',
+      journal: 'Journal — Thoughts from Space — CHETZ CREATIVE UNIVERSE',
+    };
+    document.title = route.startsWith('journal/')
+      ? 'Journal — CHETZ CREATIVE UNIVERSE'
+      : (titles[route] ?? titles['']);
+    if (route) {
+      const t = window.setTimeout(() => {
+        const h1 = document.querySelector<HTMLElement>('.page-title');
+        if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+      }, 350);
+      return () => window.clearTimeout(t);
+    }
+  }, [route]);
 
   useEffect(() => {
     const onHash = () => {
@@ -159,9 +188,11 @@ export default function App() {
   return (
     <div>
       <Loader reducedMotion={reducedMotion} onDone={() => setEntered(true)} />
-      <Cursor />
+      <Cursor theme={theme} />
+      <ScrollCosmos theme={theme} reducedMotion={reducedMotion} />
+      <OrbitalProgress />
       {page ? (
-        <div style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
+        <div className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
           <Suspense fallback={null}>{page}</Suspense>
           <Footer />
         </div>
@@ -180,12 +211,12 @@ export default function App() {
             onViewInIndex={(d) => scrollTo(`#index-${d.id}`)}
             onEnter={(d) => navigate(d.id)}
           />
-          <main style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
+          <main className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
             <Interlude />
             <DestinationsIndex selectedId={selected?.id ?? null} onChoose={handleChooseFromIndex} />
             <JournalPreview onRead={(slug) => navigate(`journal/${slug}`)} />
           </main>
-          <div style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
+          <div className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
             <Footer />
           </div>
         </>

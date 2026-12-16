@@ -8,7 +8,7 @@
 .page-nav-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; max-width: 46rem; justify-content: flex-end; }
 .page-nav-links button {
   background: none; border: 0; cursor: pointer; padding: 0.35rem 0;
-  font-size: 0.58rem; letter-spacing: 0.3em; color: var(--ink-faint); text-transform: uppercase;
+  font-size: 0.62rem; letter-spacing: 0.28em; min-height: 44px; color: var(--ink-faint); text-transform: uppercase;
   transition: color 0.4s ease;
 }
 .page-nav-links button:hover, .page-nav-links button:focus-visible { color: var(--ink); }
@@ -138,3 +138,27 @@
 @media (prefers-reduced-motion: reduce) {
   .page-planet { animation: none; }
 }
+
+/* Light universe: dawn-lit cards, warm shadows — coherent, not white wash */
+[data-theme="light"] .lab-card,
+[data-theme="light"] .journal-card {
+  background: linear-gradient(165deg, #fdf8ec, #f6ead2);
+  border-color: rgba(84,62,32,0.26);
+  box-shadow: 0 18px 44px rgba(120,84,32,0.14);
+}
+[data-theme="light"] .chip { background: rgba(251,245,233,0.6); border-color: rgba(84,62,32,0.3); }
+[data-theme="light"] .masonry-item { background: #e8dcc4; box-shadow: 0 14px 36px rgba(120,84,32,0.18); }
+[data-theme="light"] .page-planet { box-shadow: 0 30px 70px rgba(120,84,32,0.35), 0 0 90px rgba(255,176,84,0.35); }
+[data-theme="light"] .journal-cover-shade { background: linear-gradient(200deg, transparent 30%, rgba(58,38,14,0.66)); }
+[data-theme="light"] .lightbox { background: rgba(243,233,215,0.96); }
+[data-theme="light"] .lightbox figcaption { color: rgba(34,26,16,0.75); }
+[data-theme="light"] .lightbox-close, [data-theme="light"] .lightbox-nav {
+  border-color: rgba(84,62,32,0.45); color: #221a10;
+}
+[data-theme="light"] .lightbox-close:hover, [data-theme="light"] .lightbox-nav:hover {
+  background: #221a10; color: #fbf5e9;
+}
+
+.page-nav-links button { display: inline-flex; align-items: center; }
+.lab-link { min-height: 44px; display: inline-flex; align-items: center; }
+.connect-list a { min-height: 44px; }

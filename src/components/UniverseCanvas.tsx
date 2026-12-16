@@ -234,7 +234,7 @@ function StarLayer({
     if (material.current && !reducedMotion) {
       material.current.uniforms.uTime.value = state.clock.elapsedTime;
       material.current.uniforms.uOpacity.value =
-        theme === 'dark' ? opacity : opacity * 0.3;
+        theme === 'dark' ? opacity : opacity * 0.16;
     }
     if (!ref.current || reducedMotion) return;
     ref.current.rotation.z += delta * speed;
@@ -343,7 +343,7 @@ function NebulaCluster({
         sizeAttenuation
         vertexColors
         transparent
-        opacity={theme === 'dark' ? 0.62 : 0.32}
+        opacity={theme === 'dark' ? 0.62 : 0.5}
         depthWrite={false}
         blending={THREE.AdditiveBlending}
       />
@@ -398,7 +398,7 @@ function NebulaFilaments({ count, theme, reducedMotion }: { count: number; theme
   return (
     <points ref={ref} geometry={geometry}>
       <pointsMaterial map={tex} size={0.09} sizeAttenuation vertexColors transparent
-        opacity={theme === 'dark' ? 0.9 : 0.42} depthWrite={false} blending={THREE.AdditiveBlending} />
+        opacity={theme === 'dark' ? 0.9 : 0.62} depthWrite={false} blending={THREE.AdditiveBlending} />
     </points>
   );
 }
@@ -1185,12 +1185,12 @@ function Scene(props: SceneProps) {
 
   return (
     <>
-      <ambientLight intensity={props.theme === 'dark' ? 0.3 : 0.72} />
-      <hemisphereLight args={['#8fb4e8', '#2a1608', props.theme === 'dark' ? 0.22 : 0.42]} />
+      <ambientLight intensity={props.theme === 'dark' ? 0.3 : 0.42} />
+      <hemisphereLight args={props.theme === 'dark' ? ['#8fb4e8', '#2a1608', 0.22] : ['#bcd2f2', '#8a5a28', 0.5]} />
       {/* Key light from the nebula core direction: realistic terminators. */}
       <directionalLight
         position={[-7, 5, 7]}
-        intensity={props.theme === 'dark' ? 4.4 : 3.8}
+        intensity={props.theme === 'dark' ? 4.4 : 4.9}
         color="#ffe0b8"
       />
       <pointLight position={[-2.65, 1.57, 2.5]} intensity={22} color="#f59e0b" distance={24} />
