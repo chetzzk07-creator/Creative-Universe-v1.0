@@ -15,6 +15,8 @@ export interface MediaItem {
   id: string;
   section: 'design' | 'photography' | 'motion';
   title: string;
+  category?: string;
+  story?: string;
   driveFileId: string;
   width?: number;
   height?: number;
@@ -304,9 +306,10 @@ function Lightbox({
       <button type="button" className="lightbox-nav prev" aria-label="Previous image" data-cursor="button"
         onClick={(e) => { e.stopPropagation(); onStep(-1); }}>←</button>
       <figure onClick={(e) => e.stopPropagation()}>
-        <img src={item.large ?? item.thumb} alt={item.title} />
+        <img src={item.large ?? item.thumb} alt={item.story ? `${item.title} — ${item.story}` : item.title} />
         <figcaption>
-          {item.title} · {index + 1} / {list.length}
+          <span className="lightbox-title">{item.title}{item.category ? ` · ${item.category}` : ''} · {index + 1} / {list.length}</span>
+          {item.story ? <span className="lightbox-story">{item.story}</span> : null}
         </figcaption>
       </figure>
       <button type="button" className="lightbox-nav next" aria-label="Next image" data-cursor="button"
@@ -340,12 +343,12 @@ function Gallery({ section, label }: { section: 'design' | 'photography'; label:
           >
             <img
               src={item.thumb}
-              alt={item.title}
+              alt={item.story ? `${item.title} — ${item.story}` : item.title}
               loading={i < 4 ? 'eager' : 'lazy'} decoding="async"
               width={item.width}
               height={item.height}
             />
-            <span className="masonry-caption">{item.title}</span>
+            <span className="masonry-caption">{item.title}{item.category ? <span className="masonry-cat">{item.category}</span> : null}</span>
           </button>
         ))}
       </div>
@@ -407,6 +410,8 @@ function MotionCard({ item }: { item: MediaItem }) {
         {item.title}
         {item.durationSec ? <span> · {Math.round(item.durationSec)}s</span> : null}
       </p>
+      {item.category ? <p className="motion-cat">{item.category}</p> : null}
+      {item.story ? <p className="motion-story">{item.story}</p> : null}
     </article>
   );
 }
