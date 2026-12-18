@@ -6,6 +6,7 @@ import Hero from './components/Hero';
 import Intro from './components/Intro';
 import Cursor from './components/Cursor';
 import ScrollCosmos, { OrbitalProgress } from './components/ScrollCosmos';
+import { PlanetBackground, SoundToggle } from './components/Ambience';
 import { DestinationsIndex, Footer, Interlude, JournalPreview } from './components/Sections';
 const CreatorPlanet = lazy(() => import('./components/Pages').then((m) => ({ default: m.CreatorPlanet })));
 const DesignGalaxy = lazy(() => import('./components/Pages').then((m) => ({ default: m.DesignGalaxy })));
@@ -191,9 +192,11 @@ export default function App() {
       <Cursor theme={theme} />
       <div className="film-grain" aria-hidden="true" />
       <ScrollCosmos theme={theme} reducedMotion={reducedMotion} />
+      <PlanetBackground route={route} theme={theme} reducedMotion={reducedMotion} />
       <OrbitalProgress />
+      <SoundToggle route={route} />
       {page ? (
-        <div className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
+        <div className="content-layer page-layer">
           <Suspense fallback={null}>{page}</Suspense>
           <Footer />
         </div>

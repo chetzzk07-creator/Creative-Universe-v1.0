@@ -1,0 +1,410 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Theme } from './UniverseCanvas';
+
+/**
+ * Per-planet realistic background + generated ambient sound.
+ * Background: photographic-depth nebula (layered soft gas + dark dust
+ * lanes), steady realistic starfield in three depth layers, slow
+ * parallax, vignette. No sparkles/glitter — restrained and cinematic.
+ * Sound: WebAudio deep-space drone (detuned root + fifth through a
+ * slowly breathing lowpass, plus faint filtered noise). No audio
+ * files, nothing copyrighted. Starts only after a user gesture
+ * (intro gate click / entering a planet), crossfades per planet,
+ * low volume, ducks when the tab is hidden, SOUND ON/OFF toggle.
+ */
+export interface AmbienceConfig {
+  /** nebula hues [primary, secondary] */
+  hues: [number, number];
+  /** drone root frequency (Hz) */
+  root: number;
+  /** lowpass cutoff (Hz) — planet character */
+  cutoff: number;
+}
+
+export const AMBIENCE: Record<string, AmbienceConfig> = {
+  '': { hues: [28, 262], root: 55, cutoff: 320 },
+  'creator-planet': { hues: [36, 210], root: 65.41, cutoff: 380 },
+  'design-galaxy': { hues: [18, 340], root: 73.42, cutoff: 460 },
+  'photography-world': { hues: [205, 225], root: 82.41, cutoff: 340 },
+  'motion-moon': { hues: [8, 350], root: 49, cutoff: 520 },
+  'future-lab': { hues: [152, 190], root: 98, cutoff: 640 },
+  'connection-portal': { hues: [42, 275], root: 87.31, cutoff: 420 },
+  journal: { hues: [255, 30], root: 61.74, cutoff: 300 },
+};
+
+export function ambienceFor(route: string): AmbienceConfig {
+  if (route.startsWith('journal')) return AMBIENCE.journal;
+  return AMBIENCE[route] ?? AMBIENCE[''];
+}
+
+/* ---------------- realistic planet background ---------------- */
+
+export function PlanetBackground({
+  route,
+  theme,
+  reducedMotion,
+}: {
+  route: string;
+  theme: Theme;
+  reducedMotion: boolean;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cfg = ambienceFor(route);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const dark = theme === 'dark';
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let w = window.innerWidth;
+    let h = window.innerHeight;
+
+    // Deterministic pseudo-random so each planet keeps its own sky.
+    let seed = route.split('').reduce((a, c) => a + c.charCodeAt(0) * 131, 977);
+    const rand = () => {
+      seed = (seed * 9301 + 49297) % 233280;
+      return seed / 233280;
+    };
+
+    // Pre-render the nebula gas + dust lanes once (photographic depth,
+    // soft and dim — realistic, not magical).
+    const neb = document.createElement('canvas');
+    const renderNebula = () => {
+      neb.width = Math.max(2, Math.floor(w / 2));
+      neb.height = Math.max(2, Math.floor(h / 2));
+      const n = neb.getContext('2d');
+      if (!n) return;
+      const W = neb.width, H = neb.height;
+      // deep space base
+      const base = n.createLinearGradient(0, 0, W, H);
+      if (dark) {
+        base.addColorStop(0, '#04050c');
+        base.addColorStop(0.55, '#070912');
+        base.addColorStop(1, '#030409');
+      } else {
+        base.addColorStop(0, '#f3e7cf');
+        base.addColorStop(0.55, '#f8efdb');
+        base.addColorStop(1, '#efe0c6');
+      }
+      n.fillStyle = base;
+      n.fillRect(0, 0, W, H);
+      n.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+      // gas clouds along a diagonal band
+      for (let i = 0; i < 90; i++) {
+        const t = rand();
+        const cx = (0.08 + t * 0.84 + (rand() - 0.5) * 0.22) * W;
+        const cy = (0.72 - t * 0.5 + (rand() - 0.5) * 0.3) * H;
+        const r = (0.05 + rand() * 0.2) * Math.max(W, H);
+        const hue = rand() < 0.62 ? cfg.hues[0] : cfg.hues[1];
+        const a = dark ? 0.028 + rand() * 0.05 : 0.03 + rand() * 0.045;
+        const g = n.createRadialGradient(cx, cy, 0, cx, cy, r);
+        g.addColorStop(0, `hsla(${hue}, ${dark ? 55 : 45}%, ${dark ? 44 : 68}%, ${a})`);
+        g.addColorStop(0.6, `hsla(${hue}, ${dark ? 65 : 50}%, ${dark ? 34 : 74}%, ${a * 0.45})`);
+        g.addColorStop(1, 'hsla(0,0%,0%,0)');
+        n.fillStyle = g;
+        n.beginPath(); n.arc(cx, cy, r, 0, Math.PI * 2); n.fill();
+      }
+
+      // Spiral galaxies + star clusters — photographic forms, planet-tinted.
+      const galaxy = (gx: number, gy: number, R: number, rot: number, hue: number, alpha: number) => {
+        n.save();
+        n.translate(gx, gy);
+        n.rotate(rot);
+        n.scale(1, 0.42); // inclined disk
+        // disk glow
+        const disk = n.createRadialGradient(0, 0, 0, 0, 0, R);
+        disk.addColorStop(0, `hsla(${hue}, 60%, ${dark ? 78 : 60}%, ${alpha})`);
+        disk.addColorStop(0.25, `hsla(${hue}, 55%, ${dark ? 58 : 66}%, ${alpha * 0.55})`);
+        disk.addColorStop(0.7, `hsla(${hue}, 50%, ${dark ? 42 : 72}%, ${alpha * 0.18})`);
+        disk.addColorStop(1, 'hsla(0,0%,0%,0)');
+        n.fillStyle = disk;
+        n.beginPath(); n.arc(0, 0, R, 0, Math.PI * 2); n.fill();
+        // spiral arms: two logarithmic arms of soft starlight
+        for (let arm = 0; arm < 2; arm++) {
+          for (let i = 0; i < 900; i++) {
+            const t = i / 900;
+            const ang = arm * Math.PI + t * 4.4 + (rand() - 0.5) * (0.5 + t * 1.1);
+            const rr = (0.08 + t * 0.92) * R * (0.78 + rand() * 0.44);
+            const x = Math.cos(ang) * rr;
+            const y = Math.sin(ang) * rr;
+            const sz = (1 - t * 0.5) * R * 0.03 * (0.5 + rand());
+            const a = alpha * 0.5 * (1 - t * 0.75) * (0.3 + rand() * 0.7);
+            n.fillStyle = rand() < 0.25
+              ? `hsla(${cfg.hues[1]}, 70%, ${dark ? 72 : 58}%, ${a})`
+              : `hsla(${hue}, 45%, ${dark ? 84 : 62}%, ${a})`;
+            n.beginPath(); n.arc(x, y, Math.max(sz, 0.4), 0, Math.PI * 2); n.fill();
+          }
+        }
+        // bright core
+        const core = n.createRadialGradient(0, 0, 0, 0, 0, R * 0.22);
+        core.addColorStop(0, dark ? `rgba(255,244,220,${alpha * 1.15})` : `rgba(255,250,238,${alpha})`);
+        core.addColorStop(1, 'hsla(0,0%,0%,0)');
+        n.fillStyle = core;
+        n.beginPath(); n.arc(0, 0, R * 0.22, 0, Math.PI * 2); n.fill();
+        n.restore();
+      };
+      const cluster = (cx: number, cy: number, R: number, hue: number) => {
+        for (let i = 0; i < 170; i++) {
+          const ang = rand() * Math.PI * 2;
+          const rr = Math.pow(rand(), 1.8) * R;
+          const x = cx + Math.cos(ang) * rr;
+          const y = cy + Math.sin(ang) * rr * 0.8;
+          const a = (dark ? 0.75 : 0.4) * (1 - rr / R) * (0.4 + rand() * 0.6);
+          n.fillStyle = rand() < 0.3
+            ? `hsla(${hue}, 65%, ${dark ? 80 : 60}%, ${a})`
+            : `rgba(240,244,255,${a})`;
+          n.beginPath(); n.arc(x, y, 0.4 + rand() * 0.9, 0, Math.PI * 2); n.fill();
+        }
+        const halo = n.createRadialGradient(cx, cy, 0, cx, cy, R);
+        halo.addColorStop(0, `hsla(${hue}, 60%, ${dark ? 65 : 70}%, ${dark ? 0.16 : 0.1})`);
+        halo.addColorStop(1, 'hsla(0,0%,0%,0)');
+        n.fillStyle = halo;
+        n.beginPath(); n.arc(cx, cy, R, 0, Math.PI * 2); n.fill();
+      };
+      const M = Math.max(W, H);
+      galaxy(W * (0.56 + rand() * 0.08), H * (0.15 + rand() * 0.08), M * 0.105, -0.5 + rand() * 0.5, cfg.hues[0], dark ? 0.4 : 0.26);
+      galaxy(W * (0.16 + rand() * 0.08), H * (0.66 + rand() * 0.1), M * 0.085, 0.4 + rand() * 0.6, cfg.hues[1], dark ? 0.34 : 0.22);
+      galaxy(W * (0.55 + rand() * 0.2), H * (0.82 + rand() * 0.1), M * 0.055, rand() * 1.2, cfg.hues[0], dark ? 0.26 : 0.17);
+      cluster(W * (0.3 + rand() * 0.15), H * (0.26 + rand() * 0.12), M * 0.055, cfg.hues[1]);
+      cluster(W * (0.84 + rand() * 0.08), H * (0.58 + rand() * 0.14), M * 0.045, cfg.hues[0]);
+      // dark dust lanes carving structure
+      n.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 26; i++) {
+        const t = rand();
+        const cx = (0.12 + t * 0.76 + (rand() - 0.5) * 0.18) * W;
+        const cy = (0.68 - t * 0.46 + (rand() - 0.5) * 0.24) * H;
+        const r = (0.03 + rand() * 0.1) * Math.max(W, H);
+        const g = n.createRadialGradient(cx, cy, 0, cx, cy, r);
+        g.addColorStop(0, dark ? 'rgba(2,3,8,0.34)' : 'rgba(120,90,50,0.10)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        n.fillStyle = g;
+        n.beginPath(); n.arc(cx, cy, r, 0, Math.PI * 2); n.fill();
+      }
+    };
+
+    interface Star { x: number; y: number; z: number; r: number; warm: boolean }
+    const COUNT = w < 720 ? 260 : 620;
+    const stars: Star[] = Array.from({ length: COUNT }, () => ({
+      x: rand(), y: rand(),
+      z: 0.2 + rand() * 0.8,
+      r: 0.35 + Math.pow(rand(), 2.4) * 1.25,
+      warm: rand() < 0.3,
+    }));
+
+    const resize = () => {
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+      renderNebula();
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    let mx = 0, my = 0, smx = 0, smy = 0;
+    const onMouse = (e: MouseEvent) => {
+      mx = e.clientX / w - 0.5;
+      my = e.clientY / h - 0.5;
+    };
+    if (!reducedMotion) window.addEventListener('mousemove', onMouse, { passive: true });
+
+    let raf = 0;
+    const draw = () => {
+      smx += (mx - smx) * 0.03;
+      smy += (my - smy) * 0.03;
+      const scroll = window.scrollY;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // nebula layer with slow parallax (slightly oversized to hide edges)
+      const px = reducedMotion ? 0 : -smx * 14;
+      const py = reducedMotion ? 0 : -smy * 10 - (scroll * 0.02) % 40;
+      ctx.drawImage(neb, px - 24, py - 24, w + 48, h + 48);
+      // steady realistic stars, three depth layers
+      for (const s of stars) {
+        const sx = s.x * w - smx * 26 * s.z;
+        const sy = (((s.y - (scroll * s.z * 0.05) / h) % 1) + 1) % 1 * h - smy * 18 * s.z;
+        const alpha = (dark ? 0.82 : 0.34) * (0.3 + s.z * 0.7);
+        ctx.fillStyle = s.warm
+          ? `rgba(255,226,190,${alpha})`
+          : dark ? `rgba(232,238,255,${alpha})` : `rgba(90,70,50,${alpha})`;
+        ctx.beginPath(); ctx.arc(sx, sy, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      // vignette
+      const v = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.max(w, h) * 0.78);
+      v.addColorStop(0, 'rgba(0,0,0,0)');
+      v.addColorStop(1, dark ? 'rgba(0,0,0,0.5)' : 'rgba(96,68,32,0.16)');
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, w, h);
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('mousemove', onMouse);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route, theme, reducedMotion]);
+
+  if (!route) return null; // homepage keeps its hero universe
+  return <canvas key={route + theme} ref={canvasRef} className="planet-bg" aria-hidden="true" />;
+}
+
+/* ---------------- generated ambient sound ---------------- */
+
+class AmbienceEngine {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private oscA: OscillatorNode | null = null;
+  private oscB: OscillatorNode | null = null;
+  private oscC: OscillatorNode | null = null;
+  private filter: BiquadFilterNode | null = null;
+  started = false;
+
+  start(cfg: AmbienceConfig) {
+    if (this.started) { this.crossfade(cfg); return; }
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    this.ctx = ctx;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(ctx.destination);
+
+    this.filter = ctx.createBiquadFilter();
+    this.filter.type = 'lowpass';
+    this.filter.frequency.value = cfg.cutoff;
+    this.filter.Q.value = 0.6;
+    this.filter.connect(this.master);
+
+    const mk = (type: OscillatorType, freq: number, gain: number) => {
+      const o = ctx.createOscillator();
+      o.type = type; o.frequency.value = freq;
+      const g = ctx.createGain(); g.gain.value = gain;
+      o.connect(g); g.connect(this.filter!);
+      o.start();
+      return o;
+    };
+    this.oscA = mk('sine', cfg.root, 0.55);
+    this.oscB = mk('sine', cfg.root * 1.5, 0.28);       // fifth
+    this.oscC = mk('triangle', cfg.root * 2.02, 0.07);  // faint octave shimmer, steady
+
+    // faint filtered noise — deep space air, very low
+    const len = ctx.sampleRate * 4;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02; // brown-ish
+      data[i] = last * 3.2;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf; noise.loop = true;
+    const nFilter = ctx.createBiquadFilter();
+    nFilter.type = 'lowpass'; nFilter.frequency.value = 240;
+    const nGain = ctx.createGain(); nGain.gain.value = 0.16;
+    noise.connect(nFilter); nFilter.connect(nGain); nGain.connect(this.master);
+    noise.start();
+
+    // slow breathing of the filter
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.05;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = cfg.cutoff * 0.22;
+    lfo.connect(lfoGain); lfoGain.connect(this.filter.frequency);
+    lfo.start();
+
+    this.started = true;
+    this.fadeTo(0.05, 3.5);
+  }
+
+  crossfade(cfg: AmbienceConfig) {
+    if (!this.ctx || !this.started) return;
+    const t = this.ctx.currentTime;
+    const ramp = (p: AudioParam, v: number) => {
+      p.cancelScheduledValues(t);
+      p.setValueAtTime(p.value, t);
+      p.exponentialRampToValueAtTime(Math.max(v, 0.0001), t + 2.8);
+    };
+    if (this.oscA) ramp(this.oscA.frequency, cfg.root);
+    if (this.oscB) ramp(this.oscB.frequency, cfg.root * 1.5);
+    if (this.oscC) ramp(this.oscC.frequency, cfg.root * 2.02);
+    if (this.filter) ramp(this.filter.frequency, cfg.cutoff);
+  }
+
+  fadeTo(v: number, secs: number) {
+    if (!this.ctx || !this.master) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setValueAtTime(this.master.gain.value, t);
+    this.master.gain.linearRampToValueAtTime(v, t + secs);
+  }
+
+  resume() { void this.ctx?.resume(); }
+}
+
+const engine = new AmbienceEngine();
+
+export function SoundToggle({ route }: { route: string }) {
+  const [on, setOn] = useState<boolean>(() => {
+    try { return localStorage.getItem('chetz-sound') !== 'off'; } catch { return true; }
+  });
+  const onRef = useRef(on);
+  onRef.current = on;
+  const routeRef = useRef(route);
+  routeRef.current = route;
+
+  // Start on first user gesture (intro gate / planet click), never autoplay.
+  useEffect(() => {
+    const kick = () => {
+      if (!onRef.current) return;
+      engine.start(ambienceFor(routeRef.current));
+      engine.resume();
+    };
+    window.addEventListener('pointerdown', kick, { passive: true });
+    window.addEventListener('keydown', kick);
+    const vis = () => {
+      if (!engine.started) return;
+      engine.fadeTo(document.hidden || !onRef.current ? 0 : 0.05, 0.8);
+    };
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      window.removeEventListener('pointerdown', kick);
+      window.removeEventListener('keydown', kick);
+      document.removeEventListener('visibilitychange', vis);
+    };
+  }, []);
+
+  // Crossfade ambience when entering a planet.
+  useEffect(() => {
+    if (engine.started && on) engine.crossfade(ambienceFor(route));
+  }, [route, on]);
+
+  const toggle = () => {
+    const next = !on;
+    setOn(next);
+    try { localStorage.setItem('chetz-sound', next ? 'on' : 'off'); } catch { /* ignore */ }
+    if (next) {
+      engine.start(ambienceFor(route));
+      engine.resume();
+      engine.fadeTo(0.05, 1.6);
+    } else {
+      engine.fadeTo(0, 0.7);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className="sound-toggle"
+      onClick={toggle}
+      aria-pressed={on}
+      aria-label={on ? 'Turn ambient sound off' : 'Turn ambient sound on'}
+    >
+      <span className={`sound-bars${on ? ' is-on' : ''}`} aria-hidden="true">
+        <i /><i /><i /><i />
+      </span>
+      SOUND {on ? 'ON' : 'OFF'}
+    </button>
+  );
+}
