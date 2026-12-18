@@ -883,3 +883,40 @@ img { content-visibility: auto; }
   .fallback-universe .fallback-planet { transform: translate(-50%,-50%) scale(.42); }
   .fallback-planet-btn .pl-name, .fallback-planet-btn .pl-index { display: none !important; }
 }
+
+/* ---------- Phase 2: recruiter fast-path + first-screen clarity ---------- */
+.hero-role {
+  max-width: 24rem; font-size: 0.8rem; font-weight: 400; line-height: 1.65;
+  letter-spacing: 0.14em; color: var(--ink); text-wrap: balance;
+}
+.hero-services {
+  max-width: 24rem; font-size: 0.62rem; font-weight: 300; line-height: 1.8;
+  letter-spacing: 0.26em; text-transform: uppercase; color: var(--ink-faint);
+}
+.fast-path {
+  display: flex; align-items: center; gap: 1rem; margin-top: 1.15rem;
+}
+.fast-path-link {
+  display: inline-flex; align-items: center; min-height: 44px;
+  padding: 0.4rem 0.1rem; background: none; border: 0; cursor: pointer;
+  font-family: "Space Grotesk", sans-serif; font-size: 0.62rem;
+  letter-spacing: 0.32em; color: var(--ink-soft); text-transform: uppercase;
+  text-decoration: underline; text-underline-offset: 6px;
+  text-decoration-color: var(--hairline); transition: color 0.3s ease, text-decoration-color 0.3s ease;
+}
+.fast-path-link:hover, .fast-path-link:focus-visible {
+  color: var(--ink); text-decoration-color: var(--ink-soft);
+}
+.fast-path-sep { color: var(--ink-faint); font-size: 0.62rem; }
+.intro-gate-role {
+  margin: 1.6rem 0 0; font-size: 0.72rem; letter-spacing: 0.16em;
+  color: var(--ink-soft); text-wrap: balance; max-width: 34rem; line-height: 1.7;
+}
+.intro-fast-path { margin-top: 0.4rem; justify-content: center; }
+@media (max-width: 640px) {
+  .hero-role { font-size: 0.74rem; max-width: 17rem; }
+  .hero-services { font-size: 0.56rem; letter-spacing: 0.2em; max-width: 17rem; }
+  .fast-path { gap: 0.7rem; }
+  .fast-path-link { font-size: 0.58rem; letter-spacing: 0.24em; }
+  .intro-gate-role { font-size: 0.66rem; padding: 0 1rem; }
+}

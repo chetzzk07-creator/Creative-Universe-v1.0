@@ -172,3 +172,38 @@
   .lightbox figcaption { letter-spacing: 0.2em; line-height: 1.8; }
   .motion-title, .gallery-caption { letter-spacing: 0.18em; line-height: 1.7; }
 }
+
+/* ---------- Phase 2: recruiter summary + work-first gallery ---------- */
+.recruiter-summary {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2rem; margin-top: 0.5rem; padding: 1.8rem 0;
+  border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline);
+}
+.rs-text { margin-top: 0.85rem; font-size: 0.88rem; font-weight: 300; line-height: 1.75; color: var(--ink-soft); }
+.rs-actions { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-top: 0.7rem; }
+@media (max-width: 1023px) { .recruiter-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .recruiter-summary { grid-template-columns: 1fr; gap: 1.4rem; } }
+/* Work-first: Design Galaxy gallery starts above the fold */
+.is-work-first .page-hero { padding-top: 2.2rem; padding-bottom: 1.6rem; }
+.is-work-first .page-title { font-size: clamp(1.9rem, 4.4vw, 3.4rem); }
+.is-work-first .page-planet { width: clamp(110px, 16vw, 210px); }
+@media (max-width: 767px) {
+  .is-work-first .page-hero { padding-top: 1.6rem; }
+  .is-work-first .page-planet { width: 96px; }
+}
+/* Gallery titles always visible (touch has no hover) */
+.masonry-caption { opacity: 0.94; }
+.masonry-item:hover .masonry-caption, .masonry-item:focus-visible .masonry-caption { opacity: 1; }
+@media (max-width: 767px) {
+  .is-work-first .page-nav { padding-top: 1rem; gap: 0.6rem; }
+  .is-work-first .page-nav-links {
+    flex-wrap: nowrap; overflow-x: auto; max-width: 100%;
+    scrollbar-width: none; padding-bottom: 0.2rem;
+  }
+  .is-work-first .page-nav-links::-webkit-scrollbar { display: none; }
+  .is-work-first .page-nav-links button { white-space: nowrap; flex: none; }
+  .is-work-first .page-hero { grid-template-columns: minmax(0,1fr) auto; gap: 1rem; padding: 1.4rem 6% 1rem; }
+  .is-work-first .page-planet { width: 76px; order: 0; align-self: start; margin-top: 2.2rem; }
+  .is-work-first .page-hero p { font-size: 0.92rem !important; }
+  .is-work-first .page-hero button { margin-top: 1rem !important; }
+}

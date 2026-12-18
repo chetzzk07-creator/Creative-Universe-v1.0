@@ -75,6 +75,7 @@ interface HeroProps {
   onBeginJourney: () => void;
   onViewInIndex: (d: Destination) => void;
   onEnter: (d: Destination) => void;
+  onFastPath: (route: string) => void;
 }
 
 export default function Hero({
@@ -90,6 +91,7 @@ export default function Hero({
   onBeginJourney,
   onViewInIndex,
   onEnter,
+  onFastPath,
 }: HeroProps) {
   const rootRef = useRef<HTMLElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
@@ -332,8 +334,11 @@ export default function Hero({
           }}
           aria-hidden={selected ? true : undefined}
         >
-        <p className="hero-anim hero-desc mt-8 max-w-[15.5rem] text-[0.66rem] sm:max-w-[21rem] font-light leading-[1.9] tracking-[0.3em] text-[var(--ink-soft)] uppercase opacity-0">
-          A journey through creativity, design, photography &amp; motion.
+        <p className="hero-anim hero-desc hero-role mt-7 opacity-0">
+          Multidisciplinary Creator — Design × AI × Photography × Motion
+        </p>
+        <p className="hero-anim hero-desc hero-services mt-2 opacity-0">
+          Graphic design · Branding · Social media · Reels
         </p>
         <div className="hero-anim hero-cta-wrap mt-10 opacity-0">
           <button
@@ -348,6 +353,15 @@ export default function Hero({
             BEGIN JOURNEY
             <span className="cta-arrow" aria-hidden="true">→</span>
           </button>
+          <nav className="fast-path" aria-label="Quick paths for recruiters and clients">
+            <button type="button" className="fast-path-link" onClick={() => onFastPath('design-galaxy')} data-cursor="button">
+              VIEW WORK <span aria-hidden="true">↓</span>
+            </button>
+            <span className="fast-path-sep" aria-hidden="true">/</span>
+            <button type="button" className="fast-path-link" onClick={() => onFastPath('connection-portal')} data-cursor="button">
+              HIRE / CONTACT
+            </button>
+          </nav>
         </div>
         </div>
       </div>

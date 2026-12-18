@@ -26,9 +26,9 @@ function Letters({ text, className }: { text: string; className: string }) {
 }
 
 export default function Intro({
-  theme, reducedMotion, quality, onDone,
+  theme, reducedMotion, quality, onDone, onFastPath,
 }: {
-  theme: Theme; reducedMotion: boolean; quality: QualitySettings; onDone: () => void;
+  theme: Theme; reducedMotion: boolean; quality: QualitySettings; onDone: () => void; onFastPath?: (route: string) => void;
 }) {
   const [gone, setGone] = useState(false);
   const [phase, setPhase] = useState<Phase>('loading');
@@ -225,6 +225,18 @@ export default function Intro({
             BEGIN JOURNEY
             <span className="cta-arrow" aria-hidden="true">→</span>
           </button>
+          <p className="intro-gate-role">Multidisciplinary Creator — Design × AI × Photography × Motion</p>
+          {onFastPath && (
+            <nav className="fast-path intro-fast-path" aria-label="Quick paths for recruiters and clients">
+              <button type="button" className="fast-path-link" onClick={() => onFastPath('design-galaxy')} data-cursor="button">
+                VIEW WORK <span aria-hidden="true">↓</span>
+              </button>
+              <span className="fast-path-sep" aria-hidden="true">/</span>
+              <button type="button" className="fast-path-link" onClick={() => onFastPath('connection-portal')} data-cursor="button">
+                HIRE / CONTACT
+              </button>
+            </nav>
+          )}
         </div>
       )}
 

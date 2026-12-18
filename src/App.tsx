@@ -220,7 +220,7 @@ export default function App() {
     <div>
       {!page && !introDone && (
         <Suspense fallback={<div className="intro-root" aria-hidden="true" style={{ background: '#020308' }} />}>
-          <Intro theme={theme} reducedMotion={reducedMotion} quality={quality} onDone={() => { setEntered(true); setIntroDone(true); }} />
+          <Intro theme={theme} reducedMotion={reducedMotion} quality={quality} onDone={() => { setEntered(true); setIntroDone(true); }} onFastPath={(r) => { setEntered(true); setIntroDone(true); navigate(r); }} />
         </Suspense>
       )}
       <Suspense fallback={null}><Cursor theme={theme} /></Suspense>
@@ -250,6 +250,7 @@ export default function App() {
             onBeginJourney={() => scrollTo('#destinations')}
             onViewInIndex={(d) => scrollTo(`#index-${d.id}`)}
             onEnter={(d) => navigate(d.id)}
+            onFastPath={(r) => navigate(r)}
           /></HeroBoundary>
           <main className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
             <Suspense fallback={null}><Interlude /></Suspense>

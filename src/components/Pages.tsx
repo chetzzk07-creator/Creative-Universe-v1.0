@@ -81,7 +81,7 @@ function PageShell({
   }, [id]);
 
   return (
-    <div ref={rootRef} className="page-shell">
+    <div ref={rootRef} className={`page-shell${id === 'design-galaxy' ? ' is-work-first' : ''}`}>
       <nav className="page-nav" aria-label="Universe navigation">
         <button type="button" className="page-wordmark" onClick={() => navigate('')} data-cursor="button">
           <span className="font-display block text-[0.95rem] font-light tracking-[0.38em]">CHETZ</span>
@@ -186,6 +186,28 @@ export function CreatorPlanet({ navigate, theme, onToggleTheme }: PageProps) {
       theme={theme}
       onToggleTheme={onToggleTheme}
     >
+      <section className="recruiter-summary" aria-label="Roles, services and tools at a glance">
+        <div className="rs-col">
+          <p className="eyebrow">Roles</p>
+          <p className="rs-text">Graphic Designer · Social Media Creative &amp; Manager · Brand Creative · Visual Storyteller · Mobile Photographer · AI Creative Experimenter</p>
+        </div>
+        <div className="rs-col">
+          <p className="eyebrow">Services</p>
+          <p className="rs-text">Graphic design · Branding · Social media campaigns · Posters &amp; advertisements · Photography · Reels &amp; video creatives · AI-assisted visuals</p>
+        </div>
+        <div className="rs-col">
+          <p className="eyebrow">Tools</p>
+          <p className="rs-text">Canva · Canva Pro · Lightroom · AI creative platforms</p>
+        </div>
+        <div className="rs-col rs-open">
+          <p className="eyebrow">Open to</p>
+          <p className="rs-text">Agencies, brands, clients, recruiters &amp; collaborators — including international opportunities.</p>
+          <div className="rs-actions">
+            <button type="button" className="fast-path-link" onClick={() => navigate('design-galaxy')} data-cursor="button">VIEW WORK ↓</button>
+            <button type="button" className="fast-path-link" onClick={() => navigate('connection-portal')} data-cursor="button">HIRE / CONTACT</button>
+          </div>
+        </div>
+      </section>
       <section className="page-section">
         <h2 className="font-editorial page-h2 italic">Designing attention, not just graphics.</h2>
         <p className="page-copy">
@@ -319,7 +341,7 @@ function Gallery({ section, label }: { section: 'design' | 'photography'; label:
             <img
               src={item.thumb}
               alt={item.title}
-              loading="lazy" decoding="async"
+              loading={i < 4 ? 'eager' : 'lazy'} decoding="async"
               width={item.width}
               height={item.height}
             />
