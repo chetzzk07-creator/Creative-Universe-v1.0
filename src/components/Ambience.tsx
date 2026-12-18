@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Theme } from './UniverseCanvas';
+import type { QualitySettings } from '../lib/quality';
 
 /**
  * Per-planet realistic background + generated ambient sound.
@@ -43,10 +44,12 @@ export function PlanetBackground({
   route,
   theme,
   reducedMotion,
+  quality,
 }: {
   route: string;
   theme: Theme;
   reducedMotion: boolean;
+  quality: QualitySettings;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cfg = ambienceFor(route);
@@ -57,7 +60,7 @@ export function PlanetBackground({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const dark = theme === 'dark';
-    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 720 ? 1.25 : 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, quality.dpr);
     let w = window.innerWidth;
     let h = window.innerHeight;
 
@@ -92,7 +95,7 @@ export function PlanetBackground({
       n.fillRect(0, 0, W, H);
       n.globalCompositeOperation = dark ? 'lighter' : 'source-over';
       // gas clouds along a diagonal band
-      for (let i = 0; i < 90; i++) {
+      for (let i = 0; i < (quality.tier === 'high' ? 90 : 45); i++) {
         const t = rand();
         const cx = (0.08 + t * 0.84 + (rand() - 0.5) * 0.22) * W;
         const cy = (0.72 - t * 0.5 + (rand() - 0.5) * 0.3) * H;
@@ -123,8 +126,9 @@ export function PlanetBackground({
         n.beginPath(); n.arc(0, 0, R, 0, Math.PI * 2); n.fill();
         // spiral arms: two logarithmic arms of soft starlight
         for (let arm = 0; arm < 2; arm++) {
-          for (let i = 0; i < 900; i++) {
-            const t = i / 900;
+          const armPts = quality.tier === 'high' ? 900 : 380;
+          for (let i = 0; i < armPts; i++) {
+            const t = i / armPts;
             const ang = arm * Math.PI + t * 4.4 + (rand() - 0.5) * (0.5 + t * 1.1);
             const rr = (0.08 + t * 0.92) * R * (0.78 + rand() * 0.44);
             const x = Math.cos(ang) * rr;
@@ -146,7 +150,7 @@ export function PlanetBackground({
         n.restore();
       };
       const cluster = (cx: number, cy: number, R: number, hue: number) => {
-        for (let i = 0; i < 170; i++) {
+        for (let i = 0; i < (quality.tier === 'high' ? 170 : 80); i++) {
           const ang = rand() * Math.PI * 2;
           const rr = Math.pow(rand(), 1.8) * R;
           const x = cx + Math.cos(ang) * rr;
@@ -185,7 +189,7 @@ export function PlanetBackground({
     };
 
     interface Star { x: number; y: number; z: number; r: number; warm: boolean }
-    const COUNT = w < 720 ? 190 : 430;
+    const COUNT = quality.ambienceStars;
     const stars: Star[] = Array.from({ length: COUNT }, () => ({
       x: rand(), y: rand(),
       z: 0.2 + rand() * 0.8,
@@ -200,7 +204,9 @@ export function PlanetBackground({
       renderNebula();
     };
     resize();
-    window.addEventListener('resize', resize);
+    let resizeTimer = 0;
+    const onResize = () => { window.clearTimeout(resizeTimer); resizeTimer = window.setTimeout(resize, 180); };
+    window.addEventListener('resize', onResize);
 
     let mx = 0, my = 0, smx = 0, smy = 0;
     const onMouse = (e: MouseEvent) => {
@@ -245,11 +251,11 @@ export function PlanetBackground({
     raf = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('mousemove', onMouse);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, theme, reducedMotion]);
+  }, [route, theme, reducedMotion, quality]);
 
   if (!route) return null; // homepage keeps its hero universe
   return <canvas key={route + theme} ref={canvasRef} className="planet-bg" aria-hidden="true" />;
@@ -420,7 +426,7 @@ export function SoundToggle({ route }: { route: string }) {
  * vignette breathe, then the planet page settles. ~1.25s, canvas,
  * particle-capped, pointer-events none. Reduced motion: no canvas
  * (page fade via CSS only). */
-export function SpaceTransition({ route, reducedMotion }: { route: string; reducedMotion: boolean }) {
+export function SpaceTransition({ route, reducedMotion, quality }: { route: string; reducedMotion: boolean; quality: QualitySettings }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const first = useRef(true);
 
@@ -431,7 +437,7 @@ export function SpaceTransition({ route, reducedMotion }: { route: string; reduc
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, quality.dpr);
     const w = window.innerWidth, h = window.innerHeight;
     canvas.width = w * dpr; canvas.height = h * dpr;
     canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
@@ -439,7 +445,7 @@ export function SpaceTransition({ route, reducedMotion }: { route: string; reduc
     const cfg = ambienceFor(route);
 
     interface P { ang: number; dist: number; speed: number; size: number; warm: boolean }
-    const COUNT = w < 720 ? 220 : 460;
+    const COUNT = quality.tier === 'high' ? 460 : quality.tier === 'medium' ? 180 : 110;
     const parts: P[] = Array.from({ length: COUNT }, () => ({
       ang: Math.random() * Math.PI * 2,
       dist: Math.pow(Math.random(), 1.6),
@@ -448,7 +454,7 @@ export function SpaceTransition({ route, reducedMotion }: { route: string; reduc
       warm: Math.random() < 0.3,
     }));
 
-    const DURATION = 1250;
+    const DURATION = quality.tier === 'high' ? 1250 : 900;
     const start = performance.now();
     let raf = 0;
     const draw = (now: number) => {
@@ -489,7 +495,7 @@ export function SpaceTransition({ route, reducedMotion }: { route: string; reduc
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [route, reducedMotion]);
+  }, [route, reducedMotion, quality]);
 
   return <canvas ref={canvasRef} className="space-transition" aria-hidden="true" />;
 }

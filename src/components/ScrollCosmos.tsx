@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Theme } from './UniverseCanvas';
+import type { QualitySettings } from '../lib/quality';
 
 /**
  * Scroll cosmos: a fixed starfield behind every section that reacts to
@@ -10,7 +11,7 @@ import type { Theme } from './UniverseCanvas';
  */
 interface Star { x: number; y: number; z: number; r: number; hue: number; tw: number }
 
-export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; reducedMotion: boolean }) {
+export default function ScrollCosmos({ theme, reducedMotion, quality }: { theme: Theme; reducedMotion: boolean; quality: QualitySettings }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -20,7 +21,7 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 720 ? 1.25 : 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, quality.dpr);
     let w = window.innerWidth;
     let h = window.innerHeight;
     const resize = () => {
@@ -29,9 +30,11 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
       canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     };
     resize();
-    window.addEventListener('resize', resize);
+    let resizeTimer = 0;
+    const onResize = () => { window.clearTimeout(resizeTimer); resizeTimer = window.setTimeout(resize, 180); };
+    window.addEventListener('resize', onResize);
 
-    const COUNT = w < 720 ? 110 : 240;
+    const COUNT = quality.scrollStars;
     const stars: Star[] = Array.from({ length: COUNT }, () => ({
       x: Math.random(), y: Math.random(),
       z: 0.25 + Math.random() * 0.75,
@@ -105,9 +108,9 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
     raf = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', onResize);
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, quality]);
 
   return <canvas ref={canvasRef} className="scroll-cosmos" aria-hidden="true" />;
 }
@@ -119,15 +122,19 @@ export function OrbitalProgress() {
   const fillRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let raf = 0;
+    let queued = false;
     const update = () => {
+      queued = false;
       const max = document.documentElement.scrollHeight - window.innerHeight;
       const p = max > 0 ? Math.min(window.scrollY / max, 1) : 0;
-      if (dotRef.current) dotRef.current.style.top = `${p * 100}%`;
-      if (fillRef.current) fillRef.current.style.height = `${p * 100}%`;
-      raf = requestAnimationFrame(update);
+      if (dotRef.current) dotRef.current.style.transform = `translate(-50%,-50%) translateY(${p * (dotRef.current.parentElement?.clientHeight ?? 0)}px)`;
+      if (fillRef.current) fillRef.current.style.transform = `scaleY(${p})`;
     };
-    raf = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(raf);
+    const onScroll = () => { if (!queued) { queued = true; raf = requestAnimationFrame(update); } };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
   }, []);
   return (
     <div className="orbital-progress" aria-hidden="true">

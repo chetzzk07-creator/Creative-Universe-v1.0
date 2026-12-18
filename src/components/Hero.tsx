@@ -6,6 +6,7 @@ gsap.registerPlugin(ScrollTrigger);
 import { destinations, type Destination } from '../data/destinations';
 import chetzTitle from '../assets/chetz-title-dark';
 import type { Theme } from './UniverseCanvas';
+import type { QualitySettings } from '../lib/quality';
 
 const UniverseCanvas = lazy(() => import('./UniverseCanvas'));
 
@@ -22,7 +23,7 @@ function webglAvailable(): boolean {
 }
 
 /** Static cosmic composition if WebGL is unavailable — the page never breaks. */
-function FallbackUniverse() {
+function FallbackUniverse({ theme = 'dark', onSelect }: { theme?: Theme; onSelect?: (d: Destination) => void }) {
   const planets = [
     { left: '62%', top: '12%', size: 74, bg: 'radial-gradient(circle at 32% 30%, #e8c491, #a06a34 42%, #1a0f08 78%)' },
     { left: '66%', top: '27%', size: 54, bg: 'radial-gradient(circle at 32% 30%, #c4a8ff, #6d3bd1 45%, #0d0620 80%)' },
@@ -33,13 +34,29 @@ function FallbackUniverse() {
     { left: '76%', top: '74%', size: 560, bg: 'radial-gradient(circle at 30% 24%, #c9d8e4, #4a5f74 38%, #060a14 72%)' },
   ];
   return (
-    <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
+    <div aria-hidden={onSelect ? undefined : true} className={`absolute inset-0 overflow-hidden fallback-universe${theme === 'light' ? ' is-light' : ''}`}>
+      <div aria-hidden="true" className="fallback-stars" />
+      <div aria-hidden="true" className="fallback-nebula" />
+      <div aria-hidden="true" className="fallback-galaxy" />
       {planets.map((p, i) => (
         <div
           key={i}
           className="fallback-planet"
           style={{ left: p.left, top: p.top, width: p.size, height: p.size, background: p.bg }}
         />
+      ))}
+      {onSelect && destinations.map((d, i) => (
+        <button
+          key={d.id}
+          type="button"
+          className="fallback-planet-btn"
+          style={{ left: planets[i].left, top: planets[i].top, width: Math.max(planets[i].size, 48), height: Math.max(planets[i].size, 48) }}
+          aria-label={`${d.index} ${d.name} — ${d.descriptor}`}
+          onClick={() => onSelect(d)}
+        >
+          <span className="pl-index">{d.index}</span>
+          <span className="pl-name">{d.name}</span>
+        </button>
       ))}
     </div>
   );
@@ -49,6 +66,7 @@ interface HeroProps {
   theme: Theme;
   onToggleTheme: () => void;
   entered: boolean;
+  quality: QualitySettings;
   reducedMotion: boolean;
   selected: Destination | null;
   hoveredId: string | null;
@@ -63,6 +81,7 @@ export default function Hero({
   theme,
   onToggleTheme,
   entered,
+  quality,
   reducedMotion,
   selected,
   hoveredId,
@@ -100,14 +119,14 @@ export default function Hero({
       )
         .fromTo(
           '.hero-title-wrap',
-          { opacity: 0, y: 46, scale: 1.06, filter: 'blur(26px)' },
+          { opacity: 0, y: 46, scale: 1.06, filter: quality.tier === 'high' ? 'blur(26px)' : 'blur(0px)' },
           { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 1.6, ease: 'power3.out' },
           '-=0.65',
         )
         .fromTo('.hero-sub', { opacity: 1 }, { opacity: 1, duration: 0.01 }, '-=0.8')
         .fromTo(
           '.hero-letter',
-          { opacity: 0, y: 22, filter: 'blur(8px)' },
+          { opacity: 0, y: 22, filter: quality.tier === 'high' ? 'blur(8px)' : 'blur(0px)' },
           { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.85, stagger: 0.04, ease: 'power3.out' },
           '<',
         )
@@ -137,7 +156,7 @@ export default function Hero({
         );
     }, rootRef);
     return () => ctx.revert();
-  }, [entered, reducedMotion]);
+  }, [entered, reducedMotion, quality.tier]);
 
   // Scroll journey: camera pushes into the universe as you leave the hero —
   // canvas scales/drifts, text column recedes with blur (decorative layers
@@ -152,7 +171,7 @@ export default function Hero({
         defaults: { ease: 'none' },
         scrollTrigger: {
           trigger: rootRef.current, start: 'top top',
-          end: () => '+=' + Math.round(window.innerHeight * (window.innerWidth < 720 ? 0.85 : 1.15)),
+          end: () => '+=' + Math.round(window.innerHeight * quality.pinLength),
           scrub: 0.55, pin: true, anticipatePin: 1, invalidateOnRefresh: true,
         },
       });
@@ -162,7 +181,7 @@ export default function Hero({
         .to('.hero-canvas-wrap', { scale: 1.55, opacity: 0.25 }, 0.72);
     }, rootRef);
     return () => ctx.revert();
-  }, [entered, reducedMotion]);
+  }, [entered, reducedMotion, quality.pinLength]);
 
   // Magnetic CTA.
   const onCtaMove = (e: React.MouseEvent) => {
@@ -180,10 +199,10 @@ export default function Hero({
   };
 
   return (
-    <header ref={rootRef} className="relative h-[100svh] min-h-[620px] overflow-hidden" id="home">
+    <header ref={rootRef} className="relative h-[100dvh] min-h-[620px] overflow-hidden" id="home">
       <div className="hero-canvas-wrap">
-        {hasWebGL ? (
-          <Suspense fallback={<FallbackUniverse />}>
+        {hasWebGL && quality.tier !== 'low' ? (
+          <Suspense fallback={<FallbackUniverse theme={theme} />}>
             <UniverseCanvas
               theme={theme}
               selectedId={selected?.id ?? null}
@@ -191,12 +210,13 @@ export default function Hero({
               labelsVisible={entered}
               paused={!entered || !heroVisible}
               reducedMotion={reducedMotion}
+              quality={quality}
               onSelect={onSelect}
               onHover={onHover}
             />
           </Suspense>
         ) : (
-          <FallbackUniverse />
+          <FallbackUniverse theme={theme} onSelect={onSelect} />
         )}
       </div>
 

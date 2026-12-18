@@ -317,7 +317,7 @@ function Gallery({ section, label }: { section: 'design' | 'photography'; label:
             <img
               src={item.thumb}
               alt={item.title}
-              loading="lazy"
+              loading="lazy" decoding="async"
               width={item.width}
               height={item.height}
             />
@@ -371,11 +371,11 @@ function MotionCard({ item }: { item: MediaItem }) {
   return (
     <article className="motion-card">
       {playing ? (
-        <video src={item.video} poster={item.poster} controls autoPlay playsInline preload="auto" aria-label={item.title} />
+        <video src={item.video} poster={item.poster} controls autoPlay playsInline preload="metadata" aria-label={item.title} />
       ) : (
         <button type="button" className="motion-poster" onClick={() => setPlaying(true)}
           aria-label={`Play ${item.title}`} data-cursor="button">
-          <img src={item.poster} alt="" loading="lazy" />
+          <img src={item.poster} alt="" loading="lazy" decoding="async" />
           <span className="motion-play" aria-hidden="true">▶</span>
         </button>
       )}

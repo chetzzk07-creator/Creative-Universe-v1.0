@@ -1,5 +1,5 @@
 /* ---------- Destination pages ---------- */
-.page-shell { position: relative; min-height: 100svh; }
+.page-shell { position: relative; min-height: 100dvh; }
 .page-nav {
   display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
   gap: 1.25rem; padding: 1.6rem 5% 0;

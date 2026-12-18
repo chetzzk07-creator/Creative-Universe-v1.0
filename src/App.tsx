@@ -3,11 +3,15 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import Hero from './components/Hero';
-import Intro from './components/Intro';
-import Cursor from './components/Cursor';
+const Intro = lazy(() => import('./components/Intro'));
+import { useQuality } from './lib/quality';
+const Cursor = lazy(() => import('./components/Cursor'));
 import ScrollCosmos, { OrbitalProgress } from './components/ScrollCosmos';
 import { PlanetBackground, SoundToggle, SpaceTransition } from './components/Ambience';
-import { DestinationsIndex, Footer, Interlude, JournalPreview } from './components/Sections';
+const DestinationsIndex = lazy(() => import('./components/Sections').then((m) => ({ default: m.DestinationsIndex })));
+const Footer = lazy(() => import('./components/Sections').then((m) => ({ default: m.Footer })));
+const Interlude = lazy(() => import('./components/Sections').then((m) => ({ default: m.Interlude })));
+const JournalPreview = lazy(() => import('./components/Sections').then((m) => ({ default: m.JournalPreview })));
 const CreatorPlanet = lazy(() => import('./components/Pages').then((m) => ({ default: m.CreatorPlanet })));
 const DesignGalaxy = lazy(() => import('./components/Pages').then((m) => ({ default: m.DesignGalaxy })));
 const PhotographyWorld = lazy(() => import('./components/Pages').then((m) => ({ default: m.PhotographyWorld })));
@@ -47,6 +51,7 @@ export default function App() {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const lenisRef = useRef<Lenis | null>(null);
+  const quality = useQuality(reducedMotion);
 
   // Persist theme; the inline script in index.html restores it pre-paint.
   useEffect(() => {
@@ -64,7 +69,8 @@ export default function App() {
   // Lenis smooth scrolling, synced with GSAP ScrollTrigger.
   useEffect(() => {
     if (reducedMotion) return;
-    const lenis = new Lenis({ lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.92, syncTouch: true, syncTouchLerp: 0.075, touchMultiplier: 1.15 });
+    // Low tier: native touch scroll (no syncTouch fighting the compositor).
+    const lenis = new Lenis({ lerp: quality.tier === 'high' ? 0.085 : 0.12, smoothWheel: true, wheelMultiplier: 0.92, syncTouch: quality.tier !== 'low', syncTouchLerp: quality.tier === 'high' ? 0.075 : 0.11, touchMultiplier: 1.15 });
     lenisRef.current = lenis;
     lenis.on('scroll', ScrollTrigger.update);
     const raf = (time: number) => lenis.raf(time * 1000);
@@ -75,7 +81,7 @@ export default function App() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, quality.tier]);
 
   // Scroll-triggered editorial reveals below the hero.
   useLayoutEffect(() => {
@@ -85,12 +91,12 @@ export default function App() {
         // Cosmic reveal: rise + de-blur + clip sweep, like emerging from nebula.
         gsap.fromTo(
           el,
-          { opacity: 0, y: 72, scale: 0.975 },
+          { opacity: 0, y: quality.tier === 'high' ? 72 : 36, scale: quality.tier === 'high' ? 0.975 : 1 },
           {
             opacity: 1,
             y: 0,
             scale: 1,
-            duration: 1.15,
+            duration: quality.tier === 'high' ? 1.15 : 0.8,
             ease: 'power3.out',
             scrollTrigger: { trigger: el, start: 'top 90%' },
           },
@@ -98,7 +104,7 @@ export default function App() {
       });
     });
     return () => ctx.revert();
-  }, [reducedMotion, route]);
+  }, [reducedMotion, route, quality.tier]);
 
   const scrollTo = useCallback(
     (target: string) => {
@@ -119,13 +125,22 @@ export default function App() {
 
   const navigate = useCallback((next: string) => {
     const target = next ? `#/${next}` : '#/';
-    if (window.location.hash === target) {
-      setRoute(next);
-      window.scrollTo({ top: 0 });
-    } else {
-      window.location.hash = target;
-    }
-  }, []);
+    const go = () => {
+      if (window.location.hash === target) {
+        setRoute(next);
+        window.scrollTo({ top: 0 });
+      } else {
+        window.location.hash = target;
+      }
+      if (!next) setEntered(true);
+    };
+    // Fade drei Html planet labels out before unmounting the hero —
+    // abrupt removal throws removeChild and blanks the app on phones.
+    if (next && !route) {
+      setEntered(false);
+      window.setTimeout(go, 90);
+    } else go();
+  }, [route]);
 
   // Per-route document title + move focus to the page heading.
   useEffect(() => {
@@ -186,18 +201,20 @@ export default function App() {
 
   return (
     <div>
-      <Intro theme={theme} reducedMotion={reducedMotion} onDone={() => setEntered(true)} />
-      <Cursor theme={theme} />
+      <Suspense fallback={<div className="intro-root" aria-hidden="true" style={{ background: '#020308' }} />}>
+        <Intro theme={theme} reducedMotion={reducedMotion} quality={quality} onDone={() => setEntered(true)} />
+      </Suspense>
+      <Suspense fallback={null}><Cursor theme={theme} /></Suspense>
       <div className="film-grain" aria-hidden="true" />
-      {!page && <ScrollCosmos theme={theme} reducedMotion={reducedMotion} />}
-      {page && <PlanetBackground route={route} theme={theme} reducedMotion={reducedMotion} />}
+      {!page && <ScrollCosmos theme={theme} reducedMotion={reducedMotion} quality={quality} />}
+      {page && <PlanetBackground route={route} theme={theme} reducedMotion={reducedMotion} quality={quality} />}
       <OrbitalProgress />
       <SoundToggle route={route} />
-      <SpaceTransition route={route} reducedMotion={reducedMotion} />
+      <SpaceTransition route={route} reducedMotion={reducedMotion} quality={quality} />
       {page ? (
         <div className="content-layer page-layer">
           <Suspense fallback={null}>{page}</Suspense>
-          <Footer />
+          <Suspense fallback={null}><Footer /></Suspense>
         </div>
       ) : (
         <>
@@ -205,6 +222,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             entered={entered}
+            quality={quality}
             reducedMotion={reducedMotion}
             selected={selected}
             hoveredId={hoveredId}
@@ -215,12 +233,12 @@ export default function App() {
             onEnter={(d) => navigate(d.id)}
           />
           <main className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
-            <Interlude />
-            <DestinationsIndex selectedId={selected?.id ?? null} onChoose={handleChooseFromIndex} />
-            <JournalPreview onRead={(slug) => navigate(`journal/${slug}`)} />
+            <Suspense fallback={null}><Interlude /></Suspense>
+            <Suspense fallback={null}><DestinationsIndex selectedId={selected?.id ?? null} onChoose={handleChooseFromIndex} /></Suspense>
+            <Suspense fallback={null}><JournalPreview onRead={(slug) => navigate(`journal/${slug}`)} /></Suspense>
           </main>
           <div className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
-            <Footer />
+            <Suspense fallback={null}><Footer /></Suspense>
           </div>
         </>
       )}

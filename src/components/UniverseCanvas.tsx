@@ -16,6 +16,7 @@ import motionTex from '../assets/textures/motion';
 import futureTex from '../assets/textures/future';
 import amberTex from '../assets/textures/amber';
 import giantTex from '../assets/textures/giant';
+import type { QualitySettings } from '../lib/quality';
 
 /* Photoreal equirectangular planet maps (generated, seam-blended, graded
    to the reference palettes, WebP-optimised). */
@@ -31,7 +32,7 @@ function loadPlanetTexture(url: string): THREE.Texture {
   const tex = new THREE.TextureLoader().load(url);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
+  tex.anisotropy = 2;
   return tex;
 }
 
@@ -44,6 +45,7 @@ interface SceneProps {
   labelsVisible: boolean;
   paused?: boolean;
   reducedMotion: boolean;
+  quality: QualitySettings;
   onSelect: (d: Destination) => void;
   onHover: (id: string | null) => void;
 }
@@ -105,7 +107,7 @@ function Atmosphere({
   );
   return (
     <mesh material={material} scale={scale}>
-      <sphereGeometry args={[radius, 48, 48]} />
+      <sphereGeometry args={[radius, 32, 32]} />
     </mesh>
   );
 }
@@ -401,10 +403,12 @@ function Nebula({
   theme,
   reducedMotion,
   particleCount,
+  lite = false,
 }: {
   theme: Theme;
   reducedMotion: boolean;
   particleCount: number;
+  lite?: boolean;
 }) {
   const group = useRef<THREE.Group>(null);
   const coreGlow = useRef<THREE.SpriteMaterial>(null);
@@ -469,7 +473,7 @@ function Nebula({
         />
       </sprite>
       <NebulaCluster count={particleCount} theme={theme} reducedMotion={reducedMotion} />
-      <NebulaFilaments count={Math.round(particleCount * 0.85)} theme={theme} reducedMotion={reducedMotion} />
+      <NebulaFilaments count={Math.round(particleCount * (lite ? 0.35 : 0.85))} theme={theme} reducedMotion={reducedMotion} />
       {/* Dark dust lanes carving structure into the glow. */}
       <sprite position={[CORE[0] + 0.9, CORE[1] + 0.15, CORE[2] + 0.55]} scale={[4.6, 2.5, 1]}>
         <spriteMaterial map={dustTex} transparent opacity={dark ? 0.26 : 0.12} depthWrite={false} />
@@ -623,6 +627,7 @@ function Planet({
   labelsVisible,
   labelDelay,
   reducedMotion,
+  seg = 1,
   onSelect,
   onHover,
 }: {
@@ -634,6 +639,7 @@ function Planet({
   paused?: boolean;
   labelDelay: number;
   reducedMotion: boolean;
+  seg?: number;
   onSelect: (d: Destination) => void;
   onHover: (id: string | null) => void;
 }) {
@@ -746,7 +752,7 @@ function Planet({
               }}
               onPointerOut={() => onHover(null)}
             >
-              <sphereGeometry args={[r, 64, 64]} />
+              <sphereGeometry args={[r, Math.max(20, Math.round(64 * seg)), Math.max(20, Math.round(64 * seg))]} />
               <meshStandardMaterial
                 map={surface}
                 bumpMap={surface}
@@ -761,7 +767,7 @@ function Planet({
             </mesh>
             {/* Independent cloud shell drifting over the surface. */}
             <mesh ref={cloudMesh} rotation={[0.08, destination.seed + 0.6, -0.06]}>
-              <sphereGeometry args={[r * 1.02, 48, 48]} />
+              <sphereGeometry args={[r * 1.02, Math.max(16, Math.round(48 * seg)), Math.max(16, Math.round(48 * seg))]} />
               <meshStandardMaterial
                 map={clouds}
                 transparent
@@ -779,7 +785,7 @@ function Planet({
         )}
         {(selected || hovered) && !isPortal && (
           <mesh rotation={[Math.PI / 2.25, 0, -0.35]}>
-            <ringGeometry args={[r * 1.42, r * 1.47, 96]} />
+            <ringGeometry args={[r * 1.42, r * 1.47, Math.max(40, Math.round(96 * seg))]} />
             <meshBasicMaterial
               color={destination.glow}
               transparent
@@ -832,10 +838,12 @@ function GiantPlanet({
   theme,
   reducedMotion,
   isMobile,
+  seg = 1,
 }: {
   theme: Theme;
   reducedMotion: boolean;
   isMobile: boolean;
+  seg?: number;
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const surface = useMemo(() => loadPlanetTexture(giantTex), []);
@@ -859,7 +867,7 @@ function GiantPlanet({
         />
       </sprite>
       <mesh ref={mesh} rotation={[0.12, 0, -0.14]}>
-        <sphereGeometry args={[R, 96, 96]} />
+        <sphereGeometry args={[R, Math.max(28, Math.round(96 * seg)), Math.max(28, Math.round(96 * seg))]} />
         <meshStandardMaterial
           map={surface}
           bumpMap={surface}
@@ -873,7 +881,7 @@ function GiantPlanet({
         />
       </mesh>
       <mesh ref={cloudMesh} rotation={[0.12, 0.5, -0.14]}>
-        <sphereGeometry args={[R * 1.008, 72, 72]} />
+        <sphereGeometry args={[R * 1.008, Math.max(24, Math.round(72 * seg)), Math.max(24, Math.round(72 * seg))]} />
         <meshStandardMaterial
           map={clouds}
           transparent
@@ -887,7 +895,7 @@ function GiantPlanet({
       <group rotation={[Math.PI / 2.08, 0, -0.16]}>
         {[1.18, 1.3, 1.44, 1.6].map((k, i) => (
           <mesh key={k}>
-            <ringGeometry args={[R * k, R * (k + 0.04), 160]} />
+            <ringGeometry args={[R * k, R * (k + 0.04), Math.max(56, Math.round(160 * seg))]} />
             <meshBasicMaterial
               color={i % 2 ? '#a8c4dc' : '#d9c9a8'}
               transparent
@@ -906,10 +914,12 @@ function MediumPlanet({
   theme,
   reducedMotion,
   isMobile,
+  seg = 1,
 }: {
   theme: Theme;
   reducedMotion: boolean;
   isMobile: boolean;
+  seg?: number;
 }) {
   const group = useRef<THREE.Group>(null);
   const mesh = useRef<THREE.Mesh>(null);
@@ -940,7 +950,7 @@ function MediumPlanet({
         />
       </sprite>
       <mesh ref={mesh} rotation={[0.06, 1.2, -0.05]}>
-        <sphereGeometry args={[0.73, 80, 80]} />
+        <sphereGeometry args={[0.73, Math.max(24, Math.round(80 * seg)), Math.max(24, Math.round(80 * seg))]} />
         <meshStandardMaterial
           map={surface}
           bumpMap={surface}
@@ -954,7 +964,7 @@ function MediumPlanet({
         />
       </mesh>
       <mesh ref={cloudMesh} rotation={[0.06, 1.8, -0.05]}>
-        <sphereGeometry args={[0.73 * 1.02, 56, 56]} />
+        <sphereGeometry args={[0.73 * 1.02, Math.max(20, Math.round(56 * seg)), Math.max(20, Math.round(56 * seg))]} />
         <meshStandardMaterial
           map={clouds}
           transparent
@@ -1166,7 +1176,8 @@ function Scene(props: SceneProps) {
   const isMobile = aspect < 0.8;
   const isTablet = aspect >= 0.8 && aspect < 1.15;
   const selected = destinations.find((d) => d.id === props.selectedId) ?? null;
-  const starScale = isMobile ? 0.45 : 1;
+  const starScale = props.quality.heroStars / 2600;
+  const seg = props.quality.segmentScale;
 
   return (
     <>
@@ -1186,16 +1197,17 @@ function Scene(props: SceneProps) {
       <Nebula
         theme={props.theme}
         reducedMotion={props.reducedMotion}
-        particleCount={isMobile ? 900 : 2400}
+        particleCount={props.quality.nebulaParticles}
+        lite={props.quality.tier !== 'high'}
       />
       <StarLayer count={Math.round(1500 * starScale)} radiusMin={13} radiusMax={27} size={0.34} opacity={0.7} speed={0.0022} parallax={-0.1} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={3} />
       <StarLayer count={Math.round(800 * starScale)} radiusMin={9} radiusMax={16} size={0.52} opacity={0.85} speed={0.0038} parallax={-0.2} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={7} />
       <StarLayer count={Math.round(300 * starScale)} radiusMin={6.5} radiusMax={11} size={0.78} opacity={0.95} speed={0.0055} parallax={-0.34} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={11} />
-      <CosmicDust count={isMobile ? 110 : 280} theme={props.theme} reducedMotion={props.reducedMotion} />
+      <CosmicDust count={props.quality.tier === 'high' ? 280 : 70} theme={props.theme} reducedMotion={props.reducedMotion} />
 
-      <MediumPlanet theme={props.theme} reducedMotion={props.reducedMotion} isMobile={isMobile} />
+      <MediumPlanet theme={props.theme} reducedMotion={props.reducedMotion} isMobile={isMobile} seg={seg} />
       <Satellite reducedMotion={props.reducedMotion} isMobile={isMobile} />
-      <GiantPlanet theme={props.theme} reducedMotion={props.reducedMotion} isMobile={isMobile} />
+      <GiantPlanet theme={props.theme} reducedMotion={props.reducedMotion} isMobile={isMobile} seg={seg} />
 
       {/* Nav planets + trails: exact board diagonal on desktop,
           reframed column on mobile so labels never clip or overlap. */}
@@ -1219,6 +1231,7 @@ function Scene(props: SceneProps) {
             labelsVisible={props.labelsVisible}
             labelDelay={0.15 + i * 0.12}
             reducedMotion={props.reducedMotion}
+            seg={seg}
             onSelect={props.onSelect}
             onHover={props.onHover}
           />
@@ -1234,9 +1247,9 @@ export default function UniverseCanvas(props: SceneProps) {
   return (
     <Canvas
       frameloop={props.paused ? 'never' : 'always'}
-      dpr={[1, 1.5]}
+      dpr={[1, props.quality.dpr]}
       camera={{ position: [0, 0, 10], fov: 45, near: 0.1, far: 80 }}
-      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: props.quality.tier === 'high', alpha: true, powerPreference: props.quality.tier === 'high' ? 'high-performance' : 'default', stencil: false, depth: true }}
       aria-label="Interactive 3D universe with six planetary destinations"
       role="img"
     >
