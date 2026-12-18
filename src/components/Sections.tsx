@@ -119,7 +119,19 @@ export function JournalPreview({ onRead }: { onRead: (slug: string) => void }) {
   );
 }
 
-export function Footer() {
+export function Footer({ compact = false }: { compact?: boolean }) {
+  if (compact) {
+    // Connection Portal already shows the heading, links and tagline —
+    // footer stays minimal there so nothing repeats.
+    return (
+      <footer className="relative border-t border-[var(--hairline)] px-[6%] py-10">
+        <div className="flex flex-wrap items-center justify-between gap-4 text-[0.58rem] tracking-[0.3em] text-[var(--ink-faint)] uppercase">
+          <p>© {new Date().getFullYear()} Chetana Kamble (Chetz)</p>
+          <p>CHETZ CREATIVE UNIVERSE</p>
+        </div>
+      </footer>
+    );
+  }
   return (
     <footer className="relative border-t border-[var(--hairline)] px-[6%] pt-16 pb-10">
       <div className="flex flex-wrap items-start justify-between gap-12">

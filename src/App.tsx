@@ -214,7 +214,7 @@ export default function App() {
       {page ? (
         <div className="content-layer page-layer">
           <Suspense fallback={null}>{page}</Suspense>
-          <Suspense fallback={null}><Footer /></Suspense>
+          <Suspense fallback={null}><Footer compact={route === 'connection-portal'} /></Suspense>
         </div>
       ) : (
         <>
