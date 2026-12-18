@@ -297,9 +297,19 @@ function Lightbox({
       previouslyFocused?.focus?.();
     };
   }, [onClose, onStep]);
+  const touchRef = useRef<{ x: number; y: number } | null>(null);
   if (!item) return null;
   return createPortal(
-    <div ref={dialogRef} className="lightbox" role="dialog" aria-modal="true" aria-label={`${item.title} — fullscreen view`} onClick={onClose}>
+    <div ref={dialogRef} className="lightbox" role="dialog" aria-modal="true" aria-label={`${item.title} — fullscreen view`} onClick={onClose}
+      onTouchStart={(e) => { const t = e.touches[0]; if (t) touchRef.current = { x: t.clientX, y: t.clientY }; }}
+      onTouchEnd={(e) => {
+        const start = touchRef.current; touchRef.current = null;
+        if (!start) return;
+        const t = e.changedTouches[0]; if (!t) return;
+        const dx = t.clientX - start.x; const dy = t.clientY - start.y;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) onStep(dx < 0 ? 1 : -1);
+        else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.4) onClose();
+      }}>
       <button ref={closeRef} type="button" className="lightbox-close" onClick={onClose} aria-label="Close fullscreen view" data-cursor="button">
         ✕
       </button>
@@ -310,6 +320,7 @@ function Lightbox({
         <figcaption>
           <span className="lightbox-title">{item.title}{item.category ? ` · ${item.category}` : ''} · {index + 1} / {list.length}</span>
           {item.story ? <span className="lightbox-story">{item.story}</span> : null}
+          <span className="lightbox-swipe-hint" aria-hidden="true">Swipe to explore · swipe down to close</span>
         </figcaption>
       </figure>
       <button type="button" className="lightbox-nav next" aria-label="Next image" data-cursor="button"

@@ -7,6 +7,7 @@ const Intro = lazy(() => import('./components/Intro'));
 import { useQuality } from './lib/quality';
 const Cursor = lazy(() => import('./components/Cursor'));
 import ScrollCosmos, { OrbitalProgress } from './components/ScrollCosmos';
+import MobileNav from './components/MobileNav';
 import { PlanetBackground, SoundToggle, SpaceTransition } from './components/Ambience';
 const DestinationsIndex = lazy(() => import('./components/Sections').then((m) => ({ default: m.DestinationsIndex })));
 const Footer = lazy(() => import('./components/Sections').then((m) => ({ default: m.Footer })));
@@ -229,6 +230,7 @@ export default function App() {
       {page && <PlanetBackground route={route} theme={theme} reducedMotion={reducedMotion} quality={quality} />}
       <OrbitalProgress />
       <SoundToggle route={route} />
+      {(introDone || page) && <MobileNav route={route} navigate={navigate} />}
       <SpaceTransition route={route} reducedMotion={reducedMotion} quality={quality} />
       {page ? (
         <div className="content-layer page-layer">

@@ -214,3 +214,72 @@
 .lightbox-story { display:block; margin-top:0.6rem; font-size:0.85rem; letter-spacing:0.02em; text-transform:none; line-height:1.6; max-width:44rem; margin-inline:auto; opacity:0.9; }
 .motion-cat { margin-top:0.35rem; font-size:0.58rem; letter-spacing:0.28em; text-transform:uppercase; color:var(--ink-faint,var(--ink-soft)); }
 .motion-story { margin-top:0.45rem; font-size:0.85rem; font-weight:300; line-height:1.6; color:var(--ink-soft); }
+
+/* ---------- Phase 5: portrait planet pages (desktop unchanged) ---------- */
+.lightbox-swipe-hint { display: none; }
+@media (max-width: 820px) {
+  /* Bottom nav replaces the crowded top link row on phones */
+  .page-nav { padding: calc(1.1rem + env(safe-area-inset-top, 0px)) 6% 0; align-items: center; }
+  .page-nav-links { display: none; }
+  .page-wordmark { min-height: 48px; display: flex; flex-direction: column; justify-content: center; }
+  /* Portrait planet header: planet as a rising world behind/beside title */
+  .page-hero {
+    grid-template-columns: minmax(0, 1fr) auto; gap: 1rem;
+    padding: 2rem 6% 1.6rem; align-items: start;
+  }
+  .page-planet { width: 104px; order: 0; margin-top: 1.6rem; }
+  .page-title { margin-top: 0.8rem; }
+  .page-hero p { font-size: 0.95rem; }
+  .page-hero button { min-height: 48px; margin-top: 1.2rem !important; }
+  .page-body { padding: 0 6% calc(4.5rem + var(--mobile-nav-h, 60px)); }
+  .page-section { margin-top: 2.6rem; }
+  .page-copy { font-size: 0.98rem; line-height: 1.8; }
+  .chip { min-height: 44px; display: inline-flex; align-items: center; padding: 0.6rem 1rem; }
+  /* Gallery: true 2-col masonry, titles always readable */
+  .masonry { columns: 2; column-gap: 0.65rem; }
+  .masonry-item { margin-bottom: 0.65rem; border-radius: 6px; }
+  .masonry-caption {
+    padding: 1.6rem 0.65rem 0.6rem; font-size: 0.58rem;
+    letter-spacing: 0.14em; line-height: 1.55; text-transform: none;
+    font-family: "Space Grotesk", sans-serif;
+  }
+  .masonry-cat { font-size: 0.52rem; letter-spacing: 0.2em; text-transform: uppercase; }
+  /* Motion: full-width cards, portrait-friendly */
+  .motion-grid { grid-template-columns: 1fr; gap: 2rem; }
+  .motion-card video, .motion-poster { aspect-ratio: 4/5; border-radius: 8px; }
+  .motion-play { width: 4.4rem; height: 4.4rem; }
+  .motion-title { font-size: 0.72rem; letter-spacing: 0.18em; line-height: 1.6; }
+  .motion-story { font-size: 0.92rem; }
+  /* Journal reading typography */
+  .journal-grid, .lab-grid { grid-template-columns: 1fr; gap: 1.1rem; }
+  .journal-card, .lab-card { padding: 1.15rem; border-radius: 10px; }
+  .article-body p { font-size: 1.06rem; line-height: 1.88; margin-top: 1.2rem; }
+  .article-body .article-lede { font-size: 1.16rem; }
+  .article-h2 { margin-top: 2.4rem; }
+  .journal-cover.is-large { margin-bottom: 2rem; border-radius: 8px; }
+  /* Connection: big thumb rows */
+  .connect-list a { min-height: 60px; padding: 1.1rem 0.2rem; font-size: 1rem; }
+  .connect-list a:hover { padding-left: 0.2rem; }
+  /* Lightbox: swipe-first, safe areas, thumb controls */
+  .lightbox { padding: calc(4.2rem + env(safe-area-inset-top, 0px)) 0.8rem calc(1.2rem + env(safe-area-inset-bottom, 0px)); }
+  .lightbox img { max-height: 68svh; border-radius: 6px; }
+  .lightbox-close { top: calc(0.9rem + env(safe-area-inset-top, 0px)); right: 0.9rem; width: 3.2rem; height: 3.2rem; }
+  .lightbox-nav { width: 3.2rem; height: 3.2rem; top: auto; bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)); transform: none; }
+  .lightbox-nav.prev { left: 0.9rem; } .lightbox-nav.next { right: 0.9rem; }
+  .lightbox figcaption { padding: 0 3.6rem; }
+  .lightbox-swipe-hint {
+    display: block; margin-top: 0.7rem; font-size: 0.56rem;
+    letter-spacing: 0.28em; text-transform: uppercase; opacity: 0.55;
+  }
+  .recruiter-summary { gap: 1.2rem; padding: 1.4rem 0; }
+}
+@media (max-width: 380px) {
+  .page-planet { width: 84px; }
+  .masonry-caption { font-size: 0.54rem; }
+}
+@media (max-width: 820px) {
+  .lightbox-nav.prev, .lightbox-nav.next {
+    top: auto; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); transform: none;
+  }
+  .masonry-caption { background: linear-gradient(180deg, transparent, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.88)); }
+}
