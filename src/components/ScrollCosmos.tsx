@@ -59,7 +59,8 @@ export default function ScrollCosmos({ theme, reducedMotion, quality }: { theme:
       const scroll = window.scrollY;
       const delta = scroll - lastScroll;
       lastScroll = scroll;
-      velocity += (delta - velocity) * 0.08;
+      velocity += ((Number.isFinite(delta) ? delta : 0) - velocity) * 0.08;
+      if (!Number.isFinite(velocity)) velocity = 0;
       if (Math.abs(velocity) < 0.02 && delta === 0) { if (++idleFrames > 2) return; } else idleFrames = 0;
       const warp = reducedMotion ? 0 : Math.min(Math.abs(velocity), 60);
       const dark = themeRef.current === 'dark';
@@ -93,6 +94,7 @@ export default function ScrollCosmos({ theme, reducedMotion, quality }: { theme:
         if (warp > 2.5) {
           const len = warp * s.z * 1.15;
           const dir = velocity > 0 ? -1 : 1;
+          if (![x, y, len].every(Number.isFinite)) continue;
           const grad = ctx.createLinearGradient(x, y, x, y + dir * len);
           grad.addColorStop(0, `hsla(${s.hue}, 90%, ${light}%, ${alpha})`);
           grad.addColorStop(1, `hsla(${s.hue}, 90%, ${light}%, 0)`);

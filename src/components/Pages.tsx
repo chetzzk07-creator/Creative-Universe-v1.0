@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import { destinations, links } from '../data/destinations';
 import { journalEntries, type JournalEntry } from '../data/journal';
@@ -273,7 +274,7 @@ function Lightbox({
     };
   }, [onClose, onStep]);
   if (!item) return null;
-  return (
+  return createPortal(
     <div ref={dialogRef} className="lightbox" role="dialog" aria-modal="true" aria-label={`${item.title} — fullscreen view`} onClick={onClose}>
       <button ref={closeRef} type="button" className="lightbox-close" onClick={onClose} aria-label="Close fullscreen view" data-cursor="button">
         ✕
@@ -288,7 +289,8 @@ function Lightbox({
       </figure>
       <button type="button" className="lightbox-nav next" aria-label="Next image" data-cursor="button"
         onClick={(e) => { e.stopPropagation(); onStep(1); }}>→</button>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

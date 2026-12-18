@@ -866,3 +866,20 @@ img { content-visibility: auto; }
   .intro-gate-philosophy, .intro-brand-philosophy { line-height: 1.6; padding: 0; }
   .intro-gate-micro { text-indent: 0.34em; }
 }
+
+/* ---------- Phase 1 glitch fixes: intro type fits every phone ---------- */
+.intro-brand-sub, .intro-brand-philosophy, .intro-gate-micro, .intro-gate-philosophy { white-space: nowrap; }
+.intro-brand-sub { font-size: clamp(0.72rem, 3.6vw, 1.7rem); letter-spacing: clamp(0.18em, 1.6vw, 0.44em); text-indent: clamp(0.18em, 1.6vw, 0.44em); }
+.intro-brand-philosophy { font-size: clamp(0.46rem, 2.1vw, 0.62rem); letter-spacing: clamp(0.16em, 1.2vw, 0.4em); text-indent: clamp(0.16em, 1.2vw, 0.4em); }
+.intro-gate-micro { font-size: clamp(0.48rem, 2.2vw, 0.6rem); letter-spacing: clamp(0.24em, 1.6vw, 0.52em); text-indent: clamp(0.24em, 1.6vw, 0.52em); }
+.intro-gate-philosophy { font-size: clamp(0.48rem, 2.2vw, 0.62rem); letter-spacing: clamp(0.18em, 1.4vw, 0.4em); text-indent: clamp(0.18em, 1.4vw, 0.4em); }
+.intro-skip { z-index: 6; background: rgba(3,4,9,0.35); }
+[data-theme="light"] .intro-skip { background: rgba(251,245,233,0.55); }
+.planet-labels { position: absolute; inset: 0; z-index: 15; pointer-events: none; }
+.planet-label-dom { position: absolute; transform: translateY(-50%); pointer-events: auto; }
+@media (max-width: 767px) { .planet-labels { display: none; } }
+.fallback-planet { transform: translate(-50%, -50%); }
+@media (max-width: 720px) {
+  .fallback-universe .fallback-planet { transform: translate(-50%,-50%) scale(.42); }
+  .fallback-planet-btn .pl-name, .fallback-planet-btn .pl-index { display: none !important; }
+}

@@ -233,6 +233,28 @@ export default function Hero({
         }}
       />
 
+
+      {/* Planet labels as DOM overlay (drei Html unmount crashed route changes) */}
+      {entered && hasWebGL && quality.tier !== 'low' && (
+        <div className="planet-labels" aria-hidden={false}>
+          {destinations.map((d, i) => {
+            const pos = [[67.5,15.5],[71.5,29],[74,44.4],[71.5,60],[60.5,76],[55.5,90]][i];
+            return (
+              <button key={d.id} type="button" className="planet-label planet-label-dom"
+                data-selected={selected?.id === d.id} data-cursor="planet"
+                aria-label={`${d.index} ${d.name} — ${d.descriptor}`} aria-pressed={selected?.id === d.id}
+                style={{ left: `${pos[0]}%`, top: `${pos[1]}%`, '--pl-glow': d.glow, opacity: 1, transitionDelay: `${0.15 + i * 0.12}s` } as React.CSSProperties}
+                onClick={() => onSelect(d)} onMouseEnter={() => onHover(d.id)} onMouseLeave={() => onHover(null)}
+                onFocus={() => onHover(d.id)} onBlur={() => onHover(null)}>
+                <span className="pl-index">{d.index}</span>
+                <span className="pl-name">{d.name}</span>
+                <span className="pl-desc">{d.descriptor}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Top chrome: wordmark + theme switch, as on the board */}
       <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between px-[5%] pt-6 sm:pt-8">
         <a

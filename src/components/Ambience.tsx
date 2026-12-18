@@ -458,7 +458,7 @@ export function SpaceTransition({ route, reducedMotion, quality }: { route: stri
     const start = performance.now();
     let raf = 0;
     const draw = (now: number) => {
-      const t = Math.min((now - start) / DURATION, 1);
+      const t = Math.min(Math.max((now - start) / DURATION, 0), 1);
       const ease = 1 - Math.pow(1 - t, 3);
       const fade = t < 0.55 ? Math.min(t / 0.18, 1) : 1 - (t - 0.55) / 0.45;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -473,7 +473,7 @@ export function SpaceTransition({ route, reducedMotion, quality }: { route: stri
       const cy = h / 2 + Math.cos(t * Math.PI * 1.1) * 12;
       const maxR = Math.hypot(w, h) * 0.62;
       for (const p of parts) {
-        const d0 = (p.dist + ease * p.speed * 0.85) % 1.15;
+        const d0 = Math.max((p.dist + ease * p.speed * 0.85) % 1.15, 0);
         const r = Math.pow(d0, 1.7) * maxR;
         const streak = 6 + ease * p.speed * 46 * d0;
         const x = cx + Math.cos(p.ang) * r;
@@ -481,6 +481,7 @@ export function SpaceTransition({ route, reducedMotion, quality }: { route: stri
         const x2 = cx + Math.cos(p.ang) * Math.max(r - streak, 0);
         const y2 = cy + Math.sin(p.ang) * Math.max(r - streak, 0) * 0.82;
         const alpha = fade * Math.min(d0 * 2.2, 1) * (dark ? 0.9 : 0.5);
+        if (![x, y, x2, y2].every(Number.isFinite)) continue;
         const grad = ctx.createLinearGradient(x2, y2, x, y);
         grad.addColorStop(0, 'rgba(255,255,255,0)');
         grad.addColorStop(1, p.warm

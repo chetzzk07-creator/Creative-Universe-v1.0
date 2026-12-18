@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
@@ -32,17 +32,28 @@ function initialTheme(): Theme {
   return 'dark';
 }
 
+class HeroBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { /* drei Html label unmount glitch must never blank the site */ }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
+const KNOWN_ROUTES = ['', 'creator-planet', 'design-galaxy', 'photography-world', 'motion-moon', 'future-lab', 'connection-portal', 'journal'];
 function routeFromHash(): string {
   const hash = window.location.hash.replace(/^#\/?/, '');
   return hash === 'home' || hash === 'destinations' ? '' : hash;
 }
 
 export default function App() {
-  const [route, setRoute] = useState<string>(() =>
-    typeof window === 'undefined' ? '' : routeFromHash(),
-  );
+  const [route, setRoute] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const r = routeFromHash();
+    return KNOWN_ROUTES.includes(r) || r.startsWith('journal/') ? r : '';
+  });
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(() => typeof window !== 'undefined' && routeFromHash() !== '');
+  const [introDone, setIntroDone] = useState(false);
   const [selected, setSelected] = useState<Destination | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [reducedMotion] = useState(
@@ -134,9 +145,8 @@ export default function App() {
       }
       if (!next) setEntered(true);
     };
-    // Fade drei Html planet labels out before unmounting the hero —
-    // abrupt removal throws removeChild and blanks the app on phones.
     if (next && !route) {
+      ScrollTrigger.getAll().forEach((t) => t.kill(true));
       setEntered(false);
       window.setTimeout(go, 90);
     } else go();
@@ -168,7 +178,14 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
-      setRoute(routeFromHash());
+      // GSAP pin-spacer reparents the hero; kill triggers (restoring DOM)
+      // before React unmounts it, else removeChild blanks the app.
+      ScrollTrigger.getAll().forEach((t) => t.kill(true));
+      const r = routeFromHash();
+      if (!KNOWN_ROUTES.includes(r) && !r.startsWith('journal/')) {
+        window.history.replaceState(null, '', '#/');
+        setRoute('');
+      } else setRoute(r);
       window.scrollTo({ top: 0 });
       if (lenisRef.current) lenisRef.current.scrollTo(0, { immediate: true });
     };
@@ -201,9 +218,11 @@ export default function App() {
 
   return (
     <div>
-      <Suspense fallback={<div className="intro-root" aria-hidden="true" style={{ background: '#020308' }} />}>
-        <Intro theme={theme} reducedMotion={reducedMotion} quality={quality} onDone={() => setEntered(true)} />
-      </Suspense>
+      {!page && !introDone && (
+        <Suspense fallback={<div className="intro-root" aria-hidden="true" style={{ background: '#020308' }} />}>
+          <Intro theme={theme} reducedMotion={reducedMotion} quality={quality} onDone={() => { setEntered(true); setIntroDone(true); }} />
+        </Suspense>
+      )}
       <Suspense fallback={null}><Cursor theme={theme} /></Suspense>
       <div className="film-grain" aria-hidden="true" />
       {!page && <ScrollCosmos theme={theme} reducedMotion={reducedMotion} quality={quality} />}
@@ -218,7 +237,7 @@ export default function App() {
         </div>
       ) : (
         <>
-          <Hero
+          <HeroBoundary><Hero
             theme={theme}
             onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             entered={entered}
@@ -231,7 +250,7 @@ export default function App() {
             onBeginJourney={() => scrollTo('#destinations')}
             onViewInIndex={(d) => scrollTo(`#index-${d.id}`)}
             onEnter={(d) => navigate(d.id)}
-          />
+          /></HeroBoundary>
           <main className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
             <Suspense fallback={null}><Interlude /></Suspense>
             <Suspense fallback={null}><DestinationsIndex selectedId={selected?.id ?? null} onChoose={handleChooseFromIndex} /></Suspense>

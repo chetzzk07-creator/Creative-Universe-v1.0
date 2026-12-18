@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, Line } from '@react-three/drei';
+import { Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { destinations, type Destination } from '../data/destinations';
 import {
@@ -796,40 +796,6 @@ function Planet({
           </mesh>
         )}
       </group>
-      <group position={[x, y, z]}>
-        <Html
-          key={destination.id}
-          position={[r + 0.16, 0, 0]}
-          zIndexRange={[30, 0]}
-          style={{ pointerEvents: 'auto' }}
-        >
-          <button
-            type="button"
-            className="planet-label"
-            data-selected={selected}
-            data-cursor="planet"
-            aria-label={`${destination.index} ${destination.name} — ${destination.descriptor}`}
-            aria-pressed={selected}
-            style={
-              {
-                '--pl-glow': destination.glow,
-                opacity: labelsVisible ? 1 : 0,
-                transitionDelay: labelsVisible ? `${labelDelay}s` : '0s',
-                position: 'relative',
-              } as React.CSSProperties
-            }
-            onClick={() => onSelect(destination)}
-            onMouseEnter={() => onHover(destination.id)}
-            onMouseLeave={() => onHover(null)}
-            onFocus={() => onHover(destination.id)}
-            onBlur={() => onHover(null)}
-          >
-            <span className="pl-index">{destination.index}</span>
-            <span className="pl-name">{destination.name}</span>
-            <span className="pl-desc">{destination.descriptor}</span>
-          </button>
-        </Html>
-      </group>
     </>
   );
 }
@@ -1216,11 +1182,6 @@ function Scene(props: SceneProps) {
         scale={isMobile ? 0.68 : isTablet ? 0.92 : 1}
       >
         <EnergyTrails theme={props.theme} reducedMotion={props.reducedMotion} />
-        {/* drei Html drops the first mounted label in this scene; this
-            invisible anchor absorbs that so all six real labels render. */}
-        <Html position={[0, 6, -4]} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
-          <span aria-hidden="true" style={{ display: 'none' }} />
-        </Html>
         {destinations.map((d, i) => (
           <Planet
             key={d.id}
