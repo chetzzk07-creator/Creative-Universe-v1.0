@@ -434,7 +434,7 @@ function Nebula({
     }
     if (coreGlow.current && !reducedMotion) {
       coreGlow.current.opacity =
-        (theme === 'dark' ? 0.5 : 0.3) +
+        (theme === 'dark' ? 0.38 : 0.24) +
         Math.sin(state.clock.elapsedTime * 0.5) * 0.03;
     }
   });
@@ -445,7 +445,7 @@ function Nebula({
         <spriteMaterial
           map={textures.core}
           transparent
-          opacity={dark ? 0.38 : 0.22}
+          opacity={dark ? 0.3 : 0.18}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -483,7 +483,7 @@ function Nebula({
           ref={coreGlow}
           map={coreTex}
           transparent
-          opacity={dark ? 0.5 : 0.3}
+          opacity={dark ? 0.38 : 0.24}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />

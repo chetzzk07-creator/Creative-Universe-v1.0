@@ -98,9 +98,9 @@ export function PlanetBackground({
         const cy = (0.72 - t * 0.5 + (rand() - 0.5) * 0.3) * H;
         const r = (0.05 + rand() * 0.2) * Math.max(W, H);
         const hue = rand() < 0.62 ? cfg.hues[0] : cfg.hues[1];
-        const a = dark ? 0.028 + rand() * 0.05 : 0.03 + rand() * 0.045;
+        const a = dark ? 0.02 + rand() * 0.036 : 0.024 + rand() * 0.036;
         const g = n.createRadialGradient(cx, cy, 0, cx, cy, r);
-        g.addColorStop(0, `hsla(${hue}, ${dark ? 55 : 45}%, ${dark ? 44 : 68}%, ${a})`);
+        g.addColorStop(0, `hsla(${hue}, ${dark ? 42 : 38}%, ${dark ? 42 : 68}%, ${a})`);
         g.addColorStop(0.6, `hsla(${hue}, ${dark ? 65 : 50}%, ${dark ? 34 : 74}%, ${a * 0.45})`);
         g.addColorStop(1, 'hsla(0,0%,0%,0)');
         n.fillStyle = g;
@@ -407,4 +407,84 @@ export function SoundToggle({ route }: { route: string }) {
       SOUND {on ? 'ON' : 'OFF'}
     </button>
   );
+}
+
+/* ---------------- walking-through-space transition ----------------
+ * On entering a destination: camera push-in through depth-layered
+ * stars (radial streaks accelerating past), slight drift/bob and a
+ * vignette breathe, then the planet page settles. ~1.25s, canvas,
+ * particle-capped, pointer-events none. Reduced motion: no canvas
+ * (page fade via CSS only). */
+export function SpaceTransition({ route, reducedMotion }: { route: string; reducedMotion: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (reducedMotion) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = window.innerWidth, h = window.innerHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+    const dark = document.documentElement.dataset.theme !== 'light';
+    const cfg = ambienceFor(route);
+
+    interface P { ang: number; dist: number; speed: number; size: number; warm: boolean }
+    const COUNT = w < 720 ? 220 : 460;
+    const parts: P[] = Array.from({ length: COUNT }, () => ({
+      ang: Math.random() * Math.PI * 2,
+      dist: Math.pow(Math.random(), 1.6),
+      speed: 0.35 + Math.random() * 1.15,
+      size: 0.4 + Math.pow(Math.random(), 2) * 1.5,
+      warm: Math.random() < 0.3,
+    }));
+
+    const DURATION = 1250;
+    const start = performance.now();
+    let raf = 0;
+    const draw = (now: number) => {
+      const t = Math.min((now - start) / DURATION, 1);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const fade = t < 0.55 ? Math.min(t / 0.18, 1) : 1 - (t - 0.55) / 0.45;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      // deep-space wash that breathes in/out with the push-in
+      ctx.fillStyle = dark
+        ? `rgba(3,4,10,${0.62 * fade})`
+        : `rgba(246,238,222,${0.55 * fade})`;
+      ctx.fillRect(0, 0, w, h);
+      // camera centre drifts/bobs like floating forward
+      const cx = w / 2 + Math.sin(t * Math.PI * 1.4) * 16;
+      const cy = h / 2 + Math.cos(t * Math.PI * 1.1) * 12;
+      const maxR = Math.hypot(w, h) * 0.62;
+      for (const p of parts) {
+        const d0 = (p.dist + ease * p.speed * 0.85) % 1.15;
+        const r = Math.pow(d0, 1.7) * maxR;
+        const streak = 6 + ease * p.speed * 46 * d0;
+        const x = cx + Math.cos(p.ang) * r;
+        const y = cy + Math.sin(p.ang) * r * 0.82;
+        const x2 = cx + Math.cos(p.ang) * Math.max(r - streak, 0);
+        const y2 = cy + Math.sin(p.ang) * Math.max(r - streak, 0) * 0.82;
+        const alpha = fade * Math.min(d0 * 2.2, 1) * (dark ? 0.9 : 0.5);
+        const grad = ctx.createLinearGradient(x2, y2, x, y);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(1, p.warm
+          ? `hsla(${cfg.hues[0]}, 70%, ${dark ? 82 : 55}%, ${alpha})`
+          : `rgba(${dark ? '235,240,255' : '90,70,50'},${alpha})`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = p.size * (0.5 + d0);
+        ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x, y); ctx.stroke();
+      }
+      if (t < 1) raf = requestAnimationFrame(draw);
+      else ctx.clearRect(0, 0, w, h);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [route, reducedMotion]);
+
+  return <canvas ref={canvasRef} className="space-transition" aria-hidden="true" />;
 }

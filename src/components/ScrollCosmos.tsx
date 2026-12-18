@@ -67,7 +67,7 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
         const cy = ny * h;
         const rad = n.r * Math.max(w, h) * 0.62;
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-        const a = dark ? 0.07 : 0.09;
+        const a = dark ? 0.045 : 0.06;
         g.addColorStop(0, `hsla(${n.hue}, 85%, ${dark ? 58 : 62}%, ${a})`);
         g.addColorStop(0.55, `hsla(${n.hue}, 80%, ${dark ? 45 : 66}%, ${a * 0.4})`);
         g.addColorStop(1, `hsla(${n.hue}, 80%, 50%, 0)`);
