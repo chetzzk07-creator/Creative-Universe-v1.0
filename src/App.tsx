@@ -63,7 +63,7 @@ export default function App() {
   // Lenis smooth scrolling, synced with GSAP ScrollTrigger.
   useEffect(() => {
     if (reducedMotion) return;
-    const lenis = new Lenis({ duration: 1.25, smoothWheel: true });
+    const lenis = new Lenis({ lerp: 0.075, smoothWheel: true, wheelMultiplier: 0.92 });
     lenisRef.current = lenis;
     lenis.on('scroll', ScrollTrigger.update);
     const raf = (time: number) => lenis.raf(time * 1000);
@@ -189,6 +189,7 @@ export default function App() {
     <div>
       <Intro theme={theme} reducedMotion={reducedMotion} onDone={() => setEntered(true)} />
       <Cursor theme={theme} />
+      <div className="film-grain" aria-hidden="true" />
       <ScrollCosmos theme={theme} reducedMotion={reducedMotion} />
       <OrbitalProgress />
       {page ? (

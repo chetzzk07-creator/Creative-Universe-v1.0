@@ -8,7 +8,6 @@ import {
   makeCloudTexture,
   makeGlowTexture,
   makeNebulaTexture,
-  makeSparkleTexture,
 } from './textures';
 import creatorTex from '../assets/textures/creator';
 import designTex from '../assets/textures/design';
@@ -111,7 +110,7 @@ function Atmosphere({
   );
 }
 
-/* ---------------- Stars: twinkling shader points with cross sparkles ---------------- */
+/* ---------------- Stars: realistic points, near-steady light ---------------- */
 const starVertex = /* glsl */ `
   attribute float aSize;
   attribute float aPhase;
@@ -123,7 +122,7 @@ const starVertex = /* glsl */ `
   varying float vBright;
   void main() {
     vColor = aColor;
-    float tw = 0.72 + 0.28 * sin(uTime * (0.6 + aPhase * 1.7) + aPhase * 39.0);
+    float tw = 0.94 + 0.06 * sin(uTime * 0.35 + aPhase * 39.0);
     vTwinkle = tw;
     vBright = step(0.86, aPhase);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -141,13 +140,7 @@ const starFragment = /* glsl */ `
     float d = length(uv) * 2.0;
     float core = smoothstep(1.0, 0.0, d);
     core = pow(core, 2.4);
-    float cross = 0.0;
-    if (vBright > 0.5) {
-      cross = pow(max(0.0, 1.0 - abs(uv.x) * 14.0), 2.0) * pow(max(0.0, 1.0 - abs(uv.y) * 3.2), 2.0)
-            + pow(max(0.0, 1.0 - abs(uv.y) * 14.0), 2.0) * pow(max(0.0, 1.0 - abs(uv.x) * 3.2), 2.0);
-      cross *= 0.55;
-    }
-    float a = (core + cross) * uOpacity * vTwinkle;
+    float a = core * uOpacity * vTwinkle;
     if (a < 0.003) discard;
     gl_FragColor = vec4(vColor, a);
   }
@@ -399,7 +392,7 @@ function NebulaFilaments({ count, theme, reducedMotion }: { count: number; theme
   return (
     <points ref={ref} geometry={geometry}>
       <pointsMaterial map={tex} size={0.09} sizeAttenuation vertexColors transparent
-        opacity={theme === 'dark' ? 0.9 : 0.62} depthWrite={false} blending={THREE.AdditiveBlending} />
+        opacity={theme === 'dark' ? 0.55 : 0.4} depthWrite={false} blending={THREE.AdditiveBlending} />
     </points>
   );
 }
@@ -424,7 +417,6 @@ function Nebula({
     [],
   );
   const coreTex = useMemo(() => makeGlowTexture('#ffcf8a', 0.95), []);
-  const sparkleTex = useMemo(() => makeSparkleTexture(), []);
   const dustTex = useMemo(() => makeNebulaTexture(['#05070f', '#0a0d1c'], 43), []);
   useFrame((state, delta) => {
     if (group.current && !reducedMotion) {
@@ -442,8 +434,8 @@ function Nebula({
     }
     if (coreGlow.current && !reducedMotion) {
       coreGlow.current.opacity =
-        (theme === 'dark' ? 0.85 : 0.45) +
-        Math.sin(state.clock.elapsedTime * 0.9) * 0.08;
+        (theme === 'dark' ? 0.5 : 0.3) +
+        Math.sin(state.clock.elapsedTime * 0.5) * 0.03;
     }
   });
   const dark = theme === 'dark';
@@ -453,7 +445,7 @@ function Nebula({
         <spriteMaterial
           map={textures.core}
           transparent
-          opacity={dark ? 0.62 : 0.34}
+          opacity={dark ? 0.38 : 0.22}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -462,7 +454,7 @@ function Nebula({
         <spriteMaterial
           map={textures.violet}
           transparent
-          opacity={dark ? 0.3 : 0.18}
+          opacity={dark ? 0.18 : 0.12}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -471,7 +463,7 @@ function Nebula({
         <spriteMaterial
           map={textures.blue}
           transparent
-          opacity={dark ? 0.2 : 0.12}
+          opacity={dark ? 0.12 : 0.08}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -491,16 +483,7 @@ function Nebula({
           ref={coreGlow}
           map={coreTex}
           transparent
-          opacity={dark ? 0.85 : 0.45}
-          depthWrite={false}
-          blending={THREE.AdditiveBlending}
-        />
-      </sprite>
-      <sprite position={CORE} scale={[2.0, 2.0, 1]}>
-        <spriteMaterial
-          map={sparkleTex}
-          transparent
-          opacity={dark ? 0.4 : 0.2}
+          opacity={dark ? 0.5 : 0.3}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -509,7 +492,7 @@ function Nebula({
         <spriteMaterial
           map={coreTex}
           transparent
-          opacity={dark ? 1 : 0.6}
+          opacity={dark ? 0.7 : 0.45}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -1209,7 +1192,6 @@ function Scene(props: SceneProps) {
       <StarLayer count={Math.round(1100 * starScale)} radiusMin={9} radiusMax={16} size={0.52} opacity={0.85} speed={0.0038} parallax={-0.2} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={7} />
       <StarLayer count={Math.round(380 * starScale)} radiusMin={6.5} radiusMax={11} size={0.78} opacity={0.95} speed={0.0055} parallax={-0.34} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={11} />
       <CosmicDust count={isMobile ? 160 : 420} theme={props.theme} reducedMotion={props.reducedMotion} />
-      <ShootingStar theme={props.theme} reducedMotion={props.reducedMotion} />
 
       <MediumPlanet theme={props.theme} reducedMotion={props.reducedMotion} isMobile={isMobile} />
       <Satellite reducedMotion={props.reducedMotion} isMobile={isMobile} />

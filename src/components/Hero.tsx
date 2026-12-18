@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
-import type { Destination } from '../data/destinations';
+import { destinations, type Destination } from '../data/destinations';
 import chetzTitle from '../assets/chetz-title-dark';
 import type { Theme } from './UniverseCanvas';
 
@@ -96,11 +96,12 @@ export default function Hero({
           { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 1.6, ease: 'power3.out' },
           '-=0.65',
         )
+        .fromTo('.hero-sub', { opacity: 1 }, { opacity: 1, duration: 0.01 }, '-=0.8')
         .fromTo(
-          '.hero-sub',
-          { opacity: 0, y: 22, letterSpacing: '0.72em' },
-          { opacity: 1, y: 0, letterSpacing: '0.44em', duration: 1.05 },
-          '-=0.8',
+          '.hero-letter',
+          { opacity: 0, y: 22, filter: 'blur(8px)' },
+          { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.85, stagger: 0.04, ease: 'power3.out' },
+          '<',
         )
         .fromTo(
           '.hero-desc',
@@ -260,8 +261,13 @@ export default function Hero({
         <p
           className="font-display hero-anim hero-sub mt-5 font-light uppercase opacity-0"
           style={{ fontSize: 'clamp(0.95rem, 2.1vw, 1.55rem)', letterSpacing: '0.44em' }}
+          aria-label="Creative Universe"
         >
-          Creative Universe
+          {'CREATIVE UNIVERSE'.split('').map((ch, i) => (
+            <span key={i} className="hero-letter" aria-hidden="true" style={{ display: 'inline-block' }}>
+              {ch === ' ' ? '\u00A0' : ch}
+            </span>
+          ))}
         </p>
         <div
           className="hero-desc-wrap"
@@ -340,6 +346,31 @@ export default function Hero({
           </>
         )}
       </div>
+
+      {/* Right-side destination index (HUD) */}
+      <nav aria-label="Planetary destinations" className="hero-anim hero-chrome hero-index opacity-0">
+        {destinations.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            className="hero-index-item"
+            data-active={selected?.id === d.id || hoveredId === d.id ? 'true' : 'false'}
+            style={{ '--hi-glow': d.glow } as React.CSSProperties}
+            onClick={() => onSelect(d)}
+            onMouseEnter={() => onHover(d.id)}
+            onMouseLeave={() => onHover(null)}
+            onFocus={() => onHover(d.id)}
+            onBlur={() => onHover(null)}
+            aria-label={`${d.index} ${d.name} — ${d.descriptor}`}
+            aria-pressed={selected?.id === d.id}
+            data-cursor="button"
+          >
+            <span className="hi-name">{d.name}</span>
+            <span className="hi-line" aria-hidden="true" />
+            <span>{d.index}</span>
+          </button>
+        ))}
+      </nav>
 
       {/* Scroll hint */}
       <div className="hero-anim hero-foot absolute bottom-7 left-[6%] z-10 hidden items-center gap-4 opacity-0 sm:flex" style={selected ? { visibility: 'hidden' } : undefined}>

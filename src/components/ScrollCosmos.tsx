@@ -36,7 +36,7 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
       x: Math.random(), y: Math.random(),
       z: 0.25 + Math.random() * 0.75,
       r: 0.4 + Math.pow(Math.random(), 2) * 1.5,
-      hue: [42, 265, 215, 0][Math.floor(Math.random() * 4)],
+      hue: [42, 215, 0, 0][Math.floor(Math.random() * 4)], // mostly neutral starlight
       tw: Math.random() * Math.PI * 2,
     }));
     const nebulae = [
@@ -67,7 +67,7 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
         const cy = ny * h;
         const rad = n.r * Math.max(w, h) * 0.62;
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-        const a = dark ? 0.13 : 0.16;
+        const a = dark ? 0.07 : 0.09;
         g.addColorStop(0, `hsla(${n.hue}, 85%, ${dark ? 58 : 62}%, ${a})`);
         g.addColorStop(0.55, `hsla(${n.hue}, 80%, ${dark ? 45 : 66}%, ${a * 0.4})`);
         g.addColorStop(1, `hsla(${n.hue}, 80%, 50%, 0)`);
@@ -80,8 +80,8 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
         const sy = (((s.y - (scroll * s.z * 0.22) / h) % 1) + 1) % 1;
         const x = s.x * w;
         const y = sy * h;
-        const twinkle = reducedMotion ? 0.85 : 0.65 + 0.35 * Math.sin(time * 0.0016 + s.tw);
-        const alpha = (dark ? 0.85 : 0.4) * s.z * twinkle;
+        const twinkle = 0.92; // steady starlight — no twinkle/sparkle
+        const alpha = (dark ? 0.7 : 0.35) * s.z * twinkle;
         const light = dark ? 86 : 46;
         if (warp > 2.5) {
           const len = warp * s.z * 1.15;

@@ -57,7 +57,7 @@ export function DestinationsIndex({
             style={{ '--row-glow': d.glow } as React.CSSProperties}
             onClick={() => onChoose(d)}
             aria-pressed={selectedId === d.id}
-            data-cursor="planet"
+            data-cursor="button"
           >
             <span className="text-[0.66rem] tracking-[0.34em] text-[var(--ink-faint)]">{d.index}</span>
             <span>
