@@ -20,7 +20,7 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 720 ? 1.25 : 1.5);
     let w = window.innerWidth;
     let h = window.innerHeight;
     const resize = () => {
@@ -31,7 +31,7 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
     resize();
     window.addEventListener('resize', resize);
 
-    const COUNT = w < 720 ? 150 : 320;
+    const COUNT = w < 720 ? 110 : 240;
     const stars: Star[] = Array.from({ length: COUNT }, () => ({
       x: Math.random(), y: Math.random(),
       z: 0.25 + Math.random() * 0.75,
@@ -49,11 +49,15 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
     let raf = 0;
     let lastScroll = window.scrollY;
     let velocity = 0;
+    let idleFrames = 0;
     const draw = (time: number) => {
+      raf = requestAnimationFrame(draw);
+      if (document.hidden) return;
       const scroll = window.scrollY;
       const delta = scroll - lastScroll;
       lastScroll = scroll;
       velocity += (delta - velocity) * 0.08;
+      if (Math.abs(velocity) < 0.02 && delta === 0) { if (++idleFrames > 2) return; } else idleFrames = 0;
       const warp = reducedMotion ? 0 : Math.min(Math.abs(velocity), 60);
       const dark = themeRef.current === 'dark';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -97,7 +101,6 @@ export default function ScrollCosmos({ theme, reducedMotion }: { theme: Theme; r
           ctx.beginPath(); ctx.arc(x, y, s.r, 0, Math.PI * 2); ctx.fill();
         }
       }
-      raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => {

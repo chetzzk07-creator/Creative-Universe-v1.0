@@ -57,7 +57,7 @@ export function PlanetBackground({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const dark = theme === 'dark';
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 720 ? 1.25 : 1.5);
     let w = window.innerWidth;
     let h = window.innerHeight;
 
@@ -185,7 +185,7 @@ export function PlanetBackground({
     };
 
     interface Star { x: number; y: number; z: number; r: number; warm: boolean }
-    const COUNT = w < 720 ? 260 : 620;
+    const COUNT = w < 720 ? 190 : 430;
     const stars: Star[] = Array.from({ length: COUNT }, () => ({
       x: rand(), y: rand(),
       z: 0.2 + rand() * 0.8,
@@ -210,7 +210,13 @@ export function PlanetBackground({
     if (!reducedMotion) window.addEventListener('mousemove', onMouse, { passive: true });
 
     let raf = 0;
+    let lastScroll = -1;
     const draw = () => {
+      raf = requestAnimationFrame(draw);
+      if (document.hidden) return;
+      const settled = Math.abs(mx - smx) < 0.0004 && Math.abs(my - smy) < 0.0004;
+      if (settled && window.scrollY === lastScroll) return; // idle: skip paint
+      lastScroll = window.scrollY;
       smx += (mx - smx) * 0.03;
       smy += (my - smy) * 0.03;
       const scroll = window.scrollY;
@@ -235,7 +241,6 @@ export function PlanetBackground({
       v.addColorStop(1, dark ? 'rgba(0,0,0,0.5)' : 'rgba(96,68,32,0.16)');
       ctx.fillStyle = v;
       ctx.fillRect(0, 0, w, h);
-      raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => {

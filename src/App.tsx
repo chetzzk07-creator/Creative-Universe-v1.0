@@ -64,7 +64,7 @@ export default function App() {
   // Lenis smooth scrolling, synced with GSAP ScrollTrigger.
   useEffect(() => {
     if (reducedMotion) return;
-    const lenis = new Lenis({ lerp: 0.075, smoothWheel: true, wheelMultiplier: 0.92 });
+    const lenis = new Lenis({ lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.92, syncTouch: true, syncTouchLerp: 0.075, touchMultiplier: 1.15 });
     lenisRef.current = lenis;
     lenis.on('scroll', ScrollTrigger.update);
     const raf = (time: number) => lenis.raf(time * 1000);
@@ -85,14 +85,12 @@ export default function App() {
         // Cosmic reveal: rise + de-blur + clip sweep, like emerging from nebula.
         gsap.fromTo(
           el,
-          { opacity: 0, y: 64, scale: 0.985, filter: 'blur(10px)', clipPath: 'inset(12% 0% 0% 0%)' },
+          { opacity: 0, y: 72, scale: 0.975 },
           {
             opacity: 1,
             y: 0,
             scale: 1,
-            filter: 'blur(0px)',
-            clipPath: 'inset(0% 0% 0% 0%)',
-            duration: 1.25,
+            duration: 1.15,
             ease: 'power3.out',
             scrollTrigger: { trigger: el, start: 'top 90%' },
           },
@@ -191,8 +189,8 @@ export default function App() {
       <Intro theme={theme} reducedMotion={reducedMotion} onDone={() => setEntered(true)} />
       <Cursor theme={theme} />
       <div className="film-grain" aria-hidden="true" />
-      <ScrollCosmos theme={theme} reducedMotion={reducedMotion} />
-      <PlanetBackground route={route} theme={theme} reducedMotion={reducedMotion} />
+      {!page && <ScrollCosmos theme={theme} reducedMotion={reducedMotion} />}
+      {page && <PlanetBackground route={route} theme={theme} reducedMotion={reducedMotion} />}
       <OrbitalProgress />
       <SoundToggle route={route} />
       <SpaceTransition route={route} reducedMotion={reducedMotion} />

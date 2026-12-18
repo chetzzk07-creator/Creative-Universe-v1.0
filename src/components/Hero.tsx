@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
@@ -75,6 +75,14 @@ export default function Hero({
   const rootRef = useRef<HTMLElement>(null);
   const ctaRef = useRef<HTMLButtonElement>(null);
   const hasWebGL = useMemo(webglAvailable, []);
+  const [heroVisible, setHeroVisible] = useState(true);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setHeroVisible(e.isIntersecting), { rootMargin: '12% 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // Cinematic hero entrance: eyebrow, letter-by-letter title, then the rest.
   useEffect(() => {
@@ -137,18 +145,21 @@ export default function Hero({
   useEffect(() => {
     if (!entered || reducedMotion || !rootRef.current) return;
     const ctx = gsap.context(() => {
-      gsap.to('.hero-canvas-wrap', {
-        scale: 1.14, yPercent: 6, ease: 'none',
-        scrollTrigger: { trigger: rootRef.current, start: 'top top', end: 'bottom top', scrub: 0.6 },
+      // Scroll = film: hero pins while the camera dollies INTO the
+      // universe (transform/opacity only — GPU-cheap), then releases
+      // into the chapters. Works wheel + touch via Lenis syncTouch.
+      const tl = gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: {
+          trigger: rootRef.current, start: 'top top',
+          end: () => '+=' + Math.round(window.innerHeight * (window.innerWidth < 720 ? 0.85 : 1.15)),
+          scrub: 0.55, pin: true, anticipatePin: 1, invalidateOnRefresh: true,
+        },
       });
-      gsap.to('.hero-text-col', {
-        yPercent: -16, opacity: 0.12, filter: 'blur(6px)', ease: 'none',
-        scrollTrigger: { trigger: rootRef.current, start: 'top top', end: '72% top', scrub: 0.6 },
-      });
-      gsap.to('.hero-foot', {
-        opacity: 0, ease: 'none',
-        scrollTrigger: { trigger: rootRef.current, start: 'top top', end: '30% top', scrub: true },
-      });
+      tl.to('.hero-canvas-wrap', { scale: 1.32, yPercent: 4 }, 0)
+        .to('.hero-text-col', { yPercent: -22, opacity: 0, scale: 0.96 }, 0)
+        .to('.hero-foot, .hero-index', { opacity: 0 }, 0)
+        .to('.hero-canvas-wrap', { scale: 1.55, opacity: 0.25 }, 0.72);
     }, rootRef);
     return () => ctx.revert();
   }, [entered, reducedMotion]);
@@ -178,7 +189,7 @@ export default function Hero({
               selectedId={selected?.id ?? null}
               hoveredId={hoveredId}
               labelsVisible={entered}
-              paused={!entered}
+              paused={!entered || !heroVisible}
               reducedMotion={reducedMotion}
               onSelect={onSelect}
               onHover={onHover}

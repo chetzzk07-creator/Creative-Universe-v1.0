@@ -754,3 +754,35 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
   to { opacity: 1; transform: scale(1); filter: blur(0); }
 }
 @media (prefers-reduced-motion: reduce) { .page-layer { animation: page-fade 0.4s ease both; } @keyframes page-fade { from { opacity: 0; } to { opacity: 1; } } }
+
+/* ---------- Perf + typography-fit pass ---------- */
+/* Words always fit their size: fluid type, tighter tracking on small
+   screens, labels wrap instead of clipping at the edge. */
+.hero-sub { max-width: 92vw; }
+@media (max-width: 640px) {
+  .hero-sub { font-size: clamp(0.78rem, 4.2vw, 1rem) !important; letter-spacing: 0.3em !important; }
+  .eyebrow { letter-spacing: 0.32em; }
+  .planet-label { max-width: 38vw; white-space: normal; }
+  .planet-label .pl-name { font-size: 0.52rem; letter-spacing: 0.1em; line-height: 1.5; }
+  .planet-label .pl-index { letter-spacing: 0.24em; }
+  .pill-cta { letter-spacing: 0.22em; padding: 0.62rem 1rem; max-width: 88vw; text-align: center; }
+  .intro-gate-philosophy, .intro-brand-philosophy { letter-spacing: 0.26em; padding: 0 1rem; text-align: center; line-height: 2; }
+  .intro-gate-micro { letter-spacing: 0.34em; padding: 0 1rem; text-align: center; }
+}
+@media (max-width: 1100px) {
+  .planet-label { max-width: 30vw; white-space: normal; }
+  .planet-label .pl-name { line-height: 1.5; }
+}
+/* Sound toggle no longer collides with the scroll hint */
+.hero-foot { margin-left: 8.5rem; }
+@media (max-width: 820px) { .hero-foot { margin-left: 0; } }
+/* Cheaper paint: containment + content-visibility for long galleries,
+   smaller backdrop blur, no permanent will-change. */
+.content-layer { contain: layout style; }
+.pill-cta, .theme-switch, .sound-toggle { backdrop-filter: blur(4px); }
+.pill-cta { will-change: auto; }
+.masonry-item, .motion-card, .journal-card, .lab-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+img { content-visibility: auto; }

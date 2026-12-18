@@ -1188,10 +1188,10 @@ function Scene(props: SceneProps) {
         reducedMotion={props.reducedMotion}
         particleCount={isMobile ? 900 : 2400}
       />
-      <StarLayer count={Math.round(2200 * starScale)} radiusMin={13} radiusMax={27} size={0.34} opacity={0.7} speed={0.0022} parallax={-0.1} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={3} />
-      <StarLayer count={Math.round(1100 * starScale)} radiusMin={9} radiusMax={16} size={0.52} opacity={0.85} speed={0.0038} parallax={-0.2} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={7} />
-      <StarLayer count={Math.round(380 * starScale)} radiusMin={6.5} radiusMax={11} size={0.78} opacity={0.95} speed={0.0055} parallax={-0.34} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={11} />
-      <CosmicDust count={isMobile ? 160 : 420} theme={props.theme} reducedMotion={props.reducedMotion} />
+      <StarLayer count={Math.round(1500 * starScale)} radiusMin={13} radiusMax={27} size={0.34} opacity={0.7} speed={0.0022} parallax={-0.1} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={3} />
+      <StarLayer count={Math.round(800 * starScale)} radiusMin={9} radiusMax={16} size={0.52} opacity={0.85} speed={0.0038} parallax={-0.2} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={7} />
+      <StarLayer count={Math.round(300 * starScale)} radiusMin={6.5} radiusMax={11} size={0.78} opacity={0.95} speed={0.0055} parallax={-0.34} theme={props.theme} reducedMotion={props.reducedMotion} seedBase={11} />
+      <CosmicDust count={isMobile ? 110 : 280} theme={props.theme} reducedMotion={props.reducedMotion} />
 
       <MediumPlanet theme={props.theme} reducedMotion={props.reducedMotion} isMobile={isMobile} />
       <Satellite reducedMotion={props.reducedMotion} isMobile={isMobile} />
@@ -1234,7 +1234,7 @@ export default function UniverseCanvas(props: SceneProps) {
   return (
     <Canvas
       frameloop={props.paused ? 'never' : 'always'}
-      dpr={[1, 1.75]}
+      dpr={[1, 1.5]}
       camera={{ position: [0, 0, 10], fov: 45, near: 0.1, far: 80 }}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       aria-label="Interactive 3D universe with six planetary destinations"

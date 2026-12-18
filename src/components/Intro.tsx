@@ -147,7 +147,7 @@ function Scene({ theme, params, mobile }: { theme: Theme; params: React.RefObjec
   const rTex = useMemo(() => ringTexture(light), [light]);
 
   const starGeo = useMemo(() => {
-    const count = mobile ? 900 : 2600;
+    const count = mobile ? 650 : 1800;
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
     const palette = light
@@ -204,7 +204,7 @@ function Scene({ theme, params, mobile }: { theme: Theme; params: React.RefObjec
 
   // Nebula dust particles concentrated along the same diagonal band.
   const nebulaDustGeo = useMemo(() => {
-    const count = mobile ? 500 : 1400;
+    const count = mobile ? 350 : 950;
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
     const palette = light
