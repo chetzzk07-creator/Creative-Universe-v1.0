@@ -32,7 +32,7 @@ function loadPlanetTexture(url: string): THREE.Texture {
   const tex = new THREE.TextureLoader().load(url);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
-  tex.anisotropy = 2;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -394,7 +394,7 @@ function NebulaFilaments({ count, theme, reducedMotion }: { count: number; theme
   return (
     <points ref={ref} geometry={geometry}>
       <pointsMaterial map={tex} size={0.09} sizeAttenuation vertexColors transparent
-        opacity={theme === 'dark' ? 0.55 : 0.4} depthWrite={false} blending={THREE.AdditiveBlending} />
+        opacity={theme === 'dark' ? 0.42 : 0.32} depthWrite={false} blending={THREE.AdditiveBlending} />
     </points>
   );
 }
@@ -756,13 +756,13 @@ function Planet({
               <meshStandardMaterial
                 map={surface}
                 bumpMap={surface}
-                bumpScale={0.9}
+                bumpScale={0.035}
                 roughnessMap={surface}
-                roughness={0.86}
+                roughness={0.93}
                 metalness={0.0}
                 emissive={cityLights ? '#ffb46a' : destination.palette[1]}
                 emissiveMap={cityLights ?? surface}
-                emissiveIntensity={cityLights ? (theme === 'dark' ? 0.85 : 0.3) : theme === 'dark' ? 0.1 : 0.05}
+                emissiveIntensity={cityLights ? (theme === 'dark' ? 0.7 : 0.25) : theme === 'dark' ? 0.03 : 0.015}
               />
             </mesh>
             {/* Independent cloud shell drifting over the surface. */}
@@ -771,7 +771,7 @@ function Planet({
               <meshStandardMaterial
                 map={clouds}
                 transparent
-                opacity={theme === 'dark' ? 0.55 : 0.4}
+                opacity={theme === 'dark' ? 0.42 : 0.32}
                 depthWrite={false}
                 roughness={1}
               />
@@ -837,13 +837,13 @@ function GiantPlanet({
         <meshStandardMaterial
           map={surface}
           bumpMap={surface}
-          bumpScale={1.4}
+          bumpScale={0.06}
           roughnessMap={surface}
-          roughness={0.88}
+          roughness={0.94}
           metalness={0.0}
           emissive="#3a2412"
           emissiveMap={surface}
-          emissiveIntensity={theme === 'dark' ? 0.12 : 0.05}
+          emissiveIntensity={theme === 'dark' ? 0.04 : 0.02}
         />
       </mesh>
       <mesh ref={cloudMesh} rotation={[0.12, 0.5, -0.14]}>
@@ -920,9 +920,9 @@ function MediumPlanet({
         <meshStandardMaterial
           map={surface}
           bumpMap={surface}
-          bumpScale={1.1}
+          bumpScale={0.05}
           roughnessMap={surface}
-          roughness={0.87}
+          roughness={0.92}
           metalness={0.0}
           emissive="#ffb46a"
           emissiveMap={cityLights}
@@ -1147,18 +1147,18 @@ function Scene(props: SceneProps) {
 
   return (
     <>
-      <ambientLight intensity={props.theme === 'dark' ? 0.3 : 0.42} />
-      <hemisphereLight args={props.theme === 'dark' ? ['#8fb4e8', '#2a1608', 0.22] : ['#bcd2f2', '#8a5a28', 0.5]} />
+      <ambientLight intensity={props.theme === 'dark' ? 0.16 : 0.34} />
+      <hemisphereLight args={props.theme === 'dark' ? ['#8fb4e8', '#2a1608', 0.14] : ['#bcd2f2', '#8a5a28', 0.5]} />
       {/* Key light from the nebula core direction: realistic terminators. */}
       <directionalLight
         position={[-7, 5, 7]}
-        intensity={props.theme === 'dark' ? 4.4 : 4.9}
+        intensity={props.theme === 'dark' ? 5.4 : 5.2}
         color="#ffe0b8"
       />
-      <pointLight position={[-2.65, 1.57, 2.5]} intensity={22} color="#f59e0b" distance={24} />
-      <pointLight position={[4.5, 3.2, 4]} intensity={10} color="#8b5cf6" distance={22} />
+      <pointLight position={[-2.65, 1.57, 2.5]} intensity={11} color="#f59e0b" distance={24} />
+      <pointLight position={[4.5, 3.2, 4]} intensity={5} color="#8b5cf6" distance={22} />
       {/* Cool rim light from behind-right: separates limbs from the void. */}
-      <directionalLight position={[8, 2.5, -6]} intensity={props.theme === 'dark' ? 1.1 : 0.5} color="#7fb2ff" />
+      <directionalLight position={[8, 2.5, -6]} intensity={props.theme === 'dark' ? 1.5 : 0.6} color="#7fb2ff" />
 
       <Nebula
         theme={props.theme}

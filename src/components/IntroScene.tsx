@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Theme } from './UniverseCanvas';
 import type { QualitySettings } from '../lib/quality';
+import introTex from '../assets/textures/intro';
 
 /** Heavy 3D intro scene — lazy-loaded only when the intro plays on
  *  medium/high tiers, so phones never parse Three.js for the gate. */
@@ -44,62 +45,6 @@ function flareTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
-function planetTexture(light: boolean): THREE.CanvasTexture {
-  const w = 1024, h = 512;
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const ctx = c.getContext('2d')!;
-  const bands = light
-    ? ['#e8d9bd', '#d9bd94', '#efe3cb', '#c8a87e', '#e2cda6', '#bfa07c', '#eadfc6', '#d3b58c']
-    : ['#7d5230', '#a97a4c', '#c8a06c', '#8a5f38', '#b98d5c', '#6e4526', '#c39a68', '#8f623c'];
-  for (let y = 0; y < h; y++) {
-    const t = y / h;
-    const band = bands[Math.floor((t * 30 + Math.sin(t * 90) * 0.5 + 30) % bands.length)];
-    ctx.fillStyle = band;
-    ctx.fillRect(0, y, w, 1);
-  }
-  // Turbulent swirls / storms
-  for (let i = 0; i < 2600; i++) {
-    const x = Math.random() * w;
-    const y = Math.random() * h;
-    const len = 20 + Math.random() * 130;
-    ctx.strokeStyle = `rgba(${light ? '255,250,238' : '255,220,180'},${0.03 + Math.random() * 0.07})`;
-    ctx.lineWidth = 0.6 + Math.random() * 2.4;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.bezierCurveTo(x + len * 0.3, y + (Math.random() - 0.5) * 14, x + len * 0.7, y + (Math.random() - 0.5) * 14, x + len, y);
-    ctx.stroke();
-  }
-  for (let i = 0; i < 26; i++) {
-    const x = Math.random() * w, y = h * 0.2 + Math.random() * h * 0.6, r = 4 + Math.random() * 16;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, light ? 'rgba(255,252,244,0.5)' : 'rgba(255,214,170,0.45)');
-    g.addColorStop(1, 'rgba(255,220,180,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.ellipse(x, y, r * 1.8, r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // Soften banding into turbulent gas: blurred self-overlay + fine streaks.
-  const soft = document.createElement('canvas');
-  soft.width = w; soft.height = h;
-  soft.getContext('2d')!.drawImage(c, 0, 0);
-  ctx.globalAlpha = 0.55;
-  ctx.filter = 'blur(6px)';
-  ctx.drawImage(soft, 0, 0);
-  ctx.filter = 'none';
-  ctx.globalAlpha = 1;
-  for (let i = 0; i < 5200; i++) {
-    const x = Math.random() * w, y = Math.random() * h, len = 14 + Math.random() * 90;
-    ctx.strokeStyle = Math.random() > 0.5
-      ? `rgba(255,236,205,${0.025 + Math.random() * 0.05})`
-      : `rgba(90,52,26,${0.025 + Math.random() * 0.05})`;
-    ctx.lineWidth = 0.5 + Math.random() * 1.6;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + (Math.random() - 0.5) * 6); ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 function ringTexture(light: boolean): THREE.CanvasTexture {
   const w = 1024;
   const c = document.createElement('canvas');
@@ -137,7 +82,13 @@ function SceneInner({ theme, params, mobile, quality }: { theme: Theme; params: 
   const nebTexB = useMemo(() => radialTexture([[0, light ? 'rgba(205,190,240,0.9)' : 'rgba(150,110,255,0.9)'], [0.5, light ? 'rgba(190,180,235,0.35)' : 'rgba(110,70,220,0.35)'], [1, 'rgba(110,70,220,0)']]), [light]);
   const dustTex = useMemo(() => radialTexture([[0, 'rgba(2,3,10,0.95)'], [0.6, 'rgba(2,3,10,0.55)'], [1, 'rgba(2,3,10,0)']]), []);
   const flareTex = useMemo(() => flareTexture(), []);
-  const pTex = useMemo(() => planetTexture(light), [light]);
+  const pTex = useMemo(() => {
+    const tex = new THREE.TextureLoader().load(introTex);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    return tex;
+  }, []);
   const rTex = useMemo(() => ringTexture(light), [light]);
 
   const starGeo = useMemo(() => {
@@ -282,8 +233,8 @@ function SceneInner({ theme, params, mobile, quality }: { theme: Theme; params: 
 
   return (
     <>
-      <ambientLight intensity={light ? 0.95 : 0.16} />
-      <directionalLight position={[-6, 3.5, 5]} intensity={light ? 1.7 : 3.1} color={light ? '#ffe9cf' : '#ffd9ae'} />
+      <ambientLight intensity={light ? 0.55 : 0.1} />
+      <directionalLight position={[-6, 3.5, 5]} intensity={light ? 2.6 : 4.2} color={light ? '#ffe9cf' : '#ffd9ae'} />
       <directionalLight position={[7, -2, 3]} intensity={0.55} color="#8b7bff" />
       {/* Stage 1 — void glow */}
       <sprite position={[0.4, 0.3, -9]} scale={[13, 8, 1]}>
@@ -323,9 +274,9 @@ function SceneInner({ theme, params, mobile, quality }: { theme: Theme; params: 
       </mesh>
       {/* Stage 4 — ringed planet, bottom-right cropped */}
       <group ref={planetGroup}>
-        <mesh ref={planetMesh}>
+        <mesh ref={planetMesh} rotation={[0, 2.4, 0]}>
           <sphereGeometry args={[2.0, quality.tier === 'high' ? 64 : 36, quality.tier === 'high' ? 64 : 36]} />
-          <meshStandardMaterial map={pTex} bumpMap={pTex} bumpScale={0.6} roughness={0.9} metalness={0.02} transparent opacity={0} />
+          <meshStandardMaterial map={pTex} bumpMap={pTex} bumpScale={0.015} roughness={0.92} metalness={0} color={light ? '#f3e2c8' : '#ffffff'} transparent opacity={0} />
         </mesh>
         {/* atmosphere rim */}
         <mesh scale={1.045}>
@@ -342,7 +293,12 @@ function SceneInner({ theme, params, mobile, quality }: { theme: Theme; params: 
           />
         </mesh>
         <mesh ref={ringMesh} geometry={ringGeo} rotation={[-1.34, 0, -0.30]}>
-          <meshBasicMaterial map={rTex} transparent opacity={0} side={THREE.DoubleSide} depthWrite={false} />
+          <meshStandardMaterial map={rTex} transparent opacity={0} side={THREE.DoubleSide} depthWrite={false} roughness={0.85} metalness={0} emissive={light ? '#8a6f4d' : '#4a3826'} emissiveMap={rTex} emissiveIntensity={0.35} />
+        </mesh>
+        {/* Planet shadow cast across the rings (dark arc, sun from upper-left) */}
+        <mesh rotation={[-1.34, 0, -0.30]} position={[0, 0, 0.012]}>
+          <ringGeometry args={[2.5, 4.85, 64, 1, Math.PI * 1.02, Math.PI * 0.34]} />
+          <meshBasicMaterial color="#050308" transparent opacity={0} side={THREE.DoubleSide} depthWrite={false} userData={{ baseOpacity: 0.2 }} />
         </mesh>
       </group>
     </>
