@@ -737,6 +737,9 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
 }
 [data-theme="light"] .sound-toggle { background: rgba(251,245,233,0.55); }
 .sound-toggle:hover { border-color: var(--ink-soft); }
+.sound-toggle.is-off { opacity: 0.62; border-style: dashed; }
+.sound-toggle.is-off .sound-bars i { height: 3px; opacity: 0.35; }
+.sound-toggle.is-playing { border-color: color-mix(in srgb, var(--ink) 55%, transparent); }
 .sound-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
 .sound-bars i { width: 2px; height: 3px; background: currentColor; opacity: 0.55; }
 .sound-bars.is-on i { animation: sound-bar 1.15s ease-in-out infinite; }

@@ -4,6 +4,7 @@ import chetzTitle from '../assets/chetz-title-dark';
 import type { Theme } from './UniverseCanvas';
 import type { QualitySettings } from '../lib/quality';
 import type { IntroParams } from './IntroScene';
+import { unlockAmbience } from './Ambience';
 
 const IntroScene = lazy(() => import('./IntroScene'));
 type Params = IntroParams;
@@ -73,6 +74,8 @@ export default function Intro({
 
   // Bloom into the universe: storyboard stages, ~7.6s full / ~2.5s returning.
   const enter = () => {
+    // Synchronous in the BEGIN JOURNEY gesture: iOS audio unlock.
+    unlockAmbience('');
     if (enteredRef.current || finished.current) return;
     enteredRef.current = true;
     setPhase('playing');
@@ -228,11 +231,11 @@ export default function Intro({
           <p className="intro-gate-role">Multidisciplinary Creator — Design × AI × Photography × Motion</p>
           {onFastPath && (
             <nav className="fast-path intro-fast-path" aria-label="Quick paths for recruiters and clients">
-              <button type="button" className="fast-path-link" onClick={() => onFastPath('design-galaxy')} data-cursor="button">
+              <button type="button" className="fast-path-link" onClick={() => { unlockAmbience('design-galaxy'); onFastPath('design-galaxy'); }} data-cursor="button">
                 VIEW WORK <span aria-hidden="true">↓</span>
               </button>
               <span className="fast-path-sep" aria-hidden="true">/</span>
-              <button type="button" className="fast-path-link" onClick={() => onFastPath('connection-portal')} data-cursor="button">
+              <button type="button" className="fast-path-link" onClick={() => { unlockAmbience('connection-portal'); onFastPath('connection-portal'); }} data-cursor="button">
                 HIRE / CONTACT
               </button>
             </nav>

@@ -7,11 +7,11 @@ import type { QualitySettings } from '../lib/quality';
  * Background: photographic-depth nebula (layered soft gas + dark dust
  * lanes), steady realistic starfield in three depth layers, slow
  * parallax, vignette. No sparkles/glitter — restrained and cinematic.
- * Sound: WebAudio deep-space drone (detuned root + fifth through a
- * slowly breathing lowpass, plus faint filtered noise). No audio
- * files, nothing copyrighted. Starts only after a user gesture
- * (intro gate click / entering a planet), crossfades per planet,
- * low volume, ducks when the tab is hidden, SOUND ON/OFF toggle.
+ * Sound: WebAudio deep-space pad. The fundamental stays deep, but
+ * octave/fifth harmonics sit in the range phone speakers can actually
+ * reproduce. No audio files, nothing copyrighted. The context is
+ * created/resumed synchronously inside a user gesture (BEGIN JOURNEY,
+ * toggle, planet click), crossfades per planet, ducks when hidden.
  */
 export interface AmbienceConfig {
   /** nebula hues [primary, secondary] */
@@ -263,14 +263,74 @@ export function PlanetBackground({
 
 /* ---------------- generated ambient sound ---------------- */
 
+const MASTER_LEVEL = 0.16;
+
 class AmbienceEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private oscA: OscillatorNode | null = null;
-  private oscB: OscillatorNode | null = null;
-  private oscC: OscillatorNode | null = null;
+  private voices: OscillatorNode[] = [];
   private filter: BiquadFilterNode | null = null;
+  private muted = false;
+  private listeners = new Set<() => void>();
   started = false;
+
+  get state(): AudioContextState | 'unstarted' {
+    return this.ctx?.state ?? 'unstarted';
+  }
+
+  get masterGain(): number {
+    return this.master?.gain.value ?? 0;
+  }
+
+  /** True only when sound is genuinely audible, not merely preferred. */
+  get playing(): boolean {
+    return this.started && !this.muted && this.ctx?.state === 'running' && this.masterGain > 0.01;
+  }
+
+  snapshot() {
+    return {
+      started: this.started,
+      state: this.state,
+      playing: this.playing,
+      masterGain: this.masterGain,
+      targetLevel: MASTER_LEVEL,
+      voiceFrequencies: this.voices.map((v) => Math.round(v.frequency.value * 10) / 10),
+    };
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private notify() {
+    this.listeners.forEach((listener) => listener());
+  }
+
+  /**
+   * Create/resume synchronously in the caller's gesture handler. This is
+   * the iOS unlock path: BEGIN JOURNEY and the toggle call it directly,
+   * rather than relying on a later effect or animation frame.
+   */
+  unlock(cfg: AmbienceConfig, feedback = false): boolean {
+    this.muted = false;
+    if (!this.started) this.start(cfg);
+    else this.crossfade(cfg);
+    if (!this.ctx) return false;
+    // A one-sample silent buffer started in the same gesture is the
+    // long-standing iOS unlock nudge; the pad oscillators also start here.
+    try {
+      const tick = this.ctx.createBufferSource();
+      tick.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      tick.connect(this.ctx.destination);
+      tick.start(0);
+    } catch { /* context resume below is the primary unlock */ }
+    void this.ctx.resume().then(() => this.notify()).catch(() => this.notify());
+    this.fadeTo(MASTER_LEVEL, feedback ? 0.9 : 2.2);
+    if (feedback) this.feedbackSwell(cfg);
+    this.notify();
+    return true;
+  }
 
   start(cfg: AmbienceConfig) {
     if (this.started) { this.crossfade(cfg); return; }
@@ -278,55 +338,94 @@ class AmbienceEngine {
     if (!AC) return;
     const ctx = new AC();
     this.ctx = ctx;
+    ctx.onstatechange = () => this.notify();
+
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -20;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.08;
+    compressor.release.value = 0.45;
+    compressor.connect(ctx.destination);
+
     this.master = ctx.createGain();
     this.master.gain.value = 0;
-    this.master.connect(ctx.destination);
+    this.master.connect(compressor);
 
     this.filter = ctx.createBiquadFilter();
     this.filter.type = 'lowpass';
-    this.filter.frequency.value = cfg.cutoff;
-    this.filter.Q.value = 0.6;
+    // Planet cutoffs describe character, not a ceiling that removes every
+    // phone-audible harmonic. Keep the warmth, open the pad enough to hear.
+    this.filter.frequency.value = Math.max(850, cfg.cutoff * 2.3);
+    this.filter.Q.value = 0.45;
     this.filter.connect(this.master);
 
-    const mk = (type: OscillatorType, freq: number, gain: number) => {
+    const mk = (type: OscillatorType, freq: number, gain: number, detune = 0) => {
       const o = ctx.createOscillator();
-      o.type = type; o.frequency.value = freq;
+      o.type = type; o.frequency.value = freq; o.detune.value = detune;
       const g = ctx.createGain(); g.gain.value = gain;
       o.connect(g); g.connect(this.filter!);
       o.start();
+      this.voices.push(o);
       return o;
     };
-    this.oscA = mk('sine', cfg.root, 0.55);
-    this.oscB = mk('sine', cfg.root * 1.5, 0.28);       // fifth
-    this.oscC = mk('triangle', cfg.root * 2.02, 0.07);  // faint octave shimmer, steady
+    // Deep root for headphones, then a restrained harmonic ladder. The
+    // octave + fifth-above-octave carry the sound on small speakers;
+    // upper voices are only a soft cinematic sheen, never sparkle.
+    mk('sine', cfg.root, 0.30);                    // fundamental
+    mk('sine', cfg.root * 2, 0.34, -3);            // octave — phone-audible body
+    mk('sine', cfg.root * 3, 0.20, 4);             // fifth above octave
+    mk('triangle', cfg.root * 4, 0.085, -5);       // second octave pad
+    mk('sine', cfg.root * 5, 0.045, 3);            // warm major-third harmonic
+    mk('sine', cfg.root * 6, 0.028, -4);           // gentle shimmer
 
-    // faint filtered noise — deep space air, very low
+    // Filtered brown noise — deep-space air, now in an audible band.
     const len = ctx.sampleRate * 4;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
     let last = 0;
     for (let i = 0; i < len; i++) {
       const white = Math.random() * 2 - 1;
-      last = (last + 0.02 * white) / 1.02; // brown-ish
+      last = (last + 0.02 * white) / 1.02;
       data[i] = last * 3.2;
     }
     const noise = ctx.createBufferSource();
     noise.buffer = buf; noise.loop = true;
     const nFilter = ctx.createBiquadFilter();
-    nFilter.type = 'lowpass'; nFilter.frequency.value = 240;
-    const nGain = ctx.createGain(); nGain.gain.value = 0.16;
+    nFilter.type = 'bandpass'; nFilter.frequency.value = 520; nFilter.Q.value = 0.35;
+    const nGain = ctx.createGain(); nGain.gain.value = 0.055;
     noise.connect(nFilter); nFilter.connect(nGain); nGain.connect(this.master);
     noise.start();
 
-    // slow breathing of the filter
+    // Slow breathing of the filter.
     const lfo = ctx.createOscillator();
     lfo.frequency.value = 0.05;
-    const lfoGain = ctx.createGain(); lfoGain.gain.value = cfg.cutoff * 0.22;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = Math.max(160, cfg.cutoff * 0.38);
     lfo.connect(lfoGain); lfoGain.connect(this.filter.frequency);
     lfo.start();
 
     this.started = true;
-    this.fadeTo(0.05, 3.5);
+    this.fadeTo(MASTER_LEVEL, 2.2);
+    this.notify();
+  }
+
+  /** Immediate, warm confirmation when the visitor switches sound on. */
+  private feedbackSwell(cfg: AmbienceConfig) {
+    if (!this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    [cfg.root * 4, cfg.root * 6].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.012, t + 1.4);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(i === 0 ? 0.16 : 0.07, t + 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
+      osc.connect(gain); gain.connect(this.master!);
+      osc.start(t); osc.stop(t + 2.2);
+    });
   }
 
   crossfade(cfg: AmbienceConfig) {
@@ -334,53 +433,75 @@ class AmbienceEngine {
     const t = this.ctx.currentTime;
     const ramp = (p: AudioParam, v: number) => {
       p.cancelScheduledValues(t);
-      p.setValueAtTime(p.value, t);
+      p.setValueAtTime(Math.max(p.value, 0.0001), t);
       p.exponentialRampToValueAtTime(Math.max(v, 0.0001), t + 2.8);
     };
-    if (this.oscA) ramp(this.oscA.frequency, cfg.root);
-    if (this.oscB) ramp(this.oscB.frequency, cfg.root * 1.5);
-    if (this.oscC) ramp(this.oscC.frequency, cfg.root * 2.02);
-    if (this.filter) ramp(this.filter.frequency, cfg.cutoff);
+    [1, 2, 3, 4, 5, 6].forEach((multiple, i) => {
+      if (this.voices[i]) ramp(this.voices[i].frequency, cfg.root * multiple);
+    });
+    if (this.filter) ramp(this.filter.frequency, Math.max(850, cfg.cutoff * 2.3));
   }
 
   fadeTo(v: number, secs: number) {
     if (!this.ctx || !this.master) return;
+    this.muted = v <= 0;
     const t = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setValueAtTime(this.master.gain.value, t);
     this.master.gain.linearRampToValueAtTime(v, t + secs);
+    this.notify();
+    window.setTimeout(() => this.notify(), secs * 1000 + 60);
   }
 
-  resume() { void this.ctx?.resume(); }
+  resume() {
+    void this.ctx?.resume().then(() => this.notify()).catch(() => this.notify());
+  }
 }
 
 const engine = new AmbienceEngine();
+if (typeof window !== 'undefined') {
+  (window as unknown as { __chetzAmbience?: AmbienceEngine }).__chetzAmbience = engine;
+}
+
+/** Explicit gesture unlock used by BEGIN JOURNEY / fast-path buttons. */
+export function unlockAmbience(route = ''): boolean {
+  try {
+    if (localStorage.getItem('chetz-sound') === 'off') return false;
+  } catch { /* preference unavailable — default on */ }
+  return engine.unlock(ambienceFor(route));
+}
 
 export function SoundToggle({ route }: { route: string }) {
   const [on, setOn] = useState<boolean>(() => {
     try { return localStorage.getItem('chetz-sound') !== 'off'; } catch { return true; }
   });
+  const [playing, setPlaying] = useState(engine.playing);
   const onRef = useRef(on);
   onRef.current = on;
   const routeRef = useRef(route);
   routeRef.current = route;
 
-  // Start on first user gesture (intro gate / planet click), never autoplay.
+  useEffect(() => engine.subscribe(() => setPlaying(engine.playing)), []);
+
+  // Fallback unlock on any first gesture; BEGIN JOURNEY/toggle also call
+  // unlock synchronously in their own handlers.
   useEffect(() => {
     const kick = () => {
       if (!onRef.current) return;
-      engine.start(ambienceFor(routeRef.current));
-      engine.resume();
+      engine.unlock(ambienceFor(routeRef.current));
     };
     window.addEventListener('pointerdown', kick, { passive: true });
+    window.addEventListener('touchend', kick, { passive: true });
     window.addEventListener('keydown', kick);
     const vis = () => {
       if (!engine.started) return;
-      engine.fadeTo(document.hidden || !onRef.current ? 0 : 0.05, 0.8);
+      engine.fadeTo(document.hidden || !onRef.current ? 0 : MASTER_LEVEL, 0.8);
+      if (!document.hidden && onRef.current) engine.resume();
     };
     document.addEventListener('visibilitychange', vis);
     return () => {
       window.removeEventListener('pointerdown', kick);
+      window.removeEventListener('touchend', kick);
       window.removeEventListener('keydown', kick);
       document.removeEventListener('visibilitychange', vis);
     };
@@ -392,30 +513,40 @@ export function SoundToggle({ route }: { route: string }) {
   }, [route, on]);
 
   const toggle = () => {
+    // Preferred-on but not actually playing (autoplay policy / iOS): this
+    // tap is the unlock, not a request to switch sound off.
+    if (on && !engine.playing) {
+      engine.unlock(ambienceFor(route), true);
+      setPlaying(engine.playing);
+      return;
+    }
     const next = !on;
     setOn(next);
+    onRef.current = next;
     try { localStorage.setItem('chetz-sound', next ? 'on' : 'off'); } catch { /* ignore */ }
     if (next) {
-      engine.start(ambienceFor(route));
-      engine.resume();
-      engine.fadeTo(0.05, 1.6);
+      engine.unlock(ambienceFor(route), true);
     } else {
       engine.fadeTo(0, 0.7);
     }
+    setPlaying(engine.playing);
   };
 
+  const label = !on ? 'SOUND OFF' : playing ? 'SOUND ON' : 'TAP FOR SOUND';
   return (
     <button
       type="button"
-      className="sound-toggle"
+      className={`sound-toggle${on ? '' : ' is-off'}${playing ? ' is-playing' : ''}`}
       onClick={toggle}
       aria-pressed={on}
-      aria-label={on ? 'Turn ambient sound off' : 'Turn ambient sound on'}
+      aria-label={!on ? 'Ambient sound is off. Turn it on' : playing ? 'Turn ambient sound off' : 'Tap to start ambient sound'}
+      data-audio-state={engine.state}
+      data-audio-playing={playing ? 'true' : 'false'}
     >
-      <span className={`sound-bars${on ? ' is-on' : ''}`} aria-hidden="true">
+      <span className={`sound-bars${playing ? ' is-on' : ''}`} aria-hidden="true">
         <i /><i /><i /><i />
       </span>
-      SOUND {on ? 'ON' : 'OFF'}
+      {label}
     </button>
   );
 }

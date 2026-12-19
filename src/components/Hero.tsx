@@ -7,6 +7,7 @@ import { destinations, type Destination } from '../data/destinations';
 import chetzTitle from '../assets/chetz-title-dark';
 import type { Theme } from './UniverseCanvas';
 import type { QualitySettings } from '../lib/quality';
+import { unlockAmbience } from './Ambience';
 
 const UniverseCanvas = lazy(() => import('./UniverseCanvas'));
 
@@ -345,7 +346,7 @@ export default function Hero({
             ref={ctaRef}
             type="button"
             className="pill-cta"
-            onClick={onBeginJourney}
+            onClick={() => { unlockAmbience(''); onBeginJourney(); }}
             onMouseMove={onCtaMove}
             onMouseLeave={onCtaLeave}
             data-cursor="button"
@@ -354,11 +355,11 @@ export default function Hero({
             <span className="cta-arrow" aria-hidden="true">→</span>
           </button>
           <nav className="fast-path" aria-label="Quick paths for recruiters and clients">
-            <button type="button" className="fast-path-link" onClick={() => onFastPath('design-galaxy')} data-cursor="button">
+            <button type="button" className="fast-path-link" onClick={() => { unlockAmbience('design-galaxy'); onFastPath('design-galaxy'); }} data-cursor="button">
               VIEW WORK <span aria-hidden="true">↓</span>
             </button>
             <span className="fast-path-sep" aria-hidden="true">/</span>
-            <button type="button" className="fast-path-link" onClick={() => onFastPath('connection-portal')} data-cursor="button">
+            <button type="button" className="fast-path-link" onClick={() => { unlockAmbience('connection-portal'); onFastPath('connection-portal'); }} data-cursor="button">
               HIRE / CONTACT
             </button>
           </nav>
