@@ -263,12 +263,18 @@ export function PlanetBackground({
 
 /* ---------------- generated ambient sound ---------------- */
 
-const MASTER_LEVEL = 0.16;
+const MASTER_LEVEL = 0.42;
 
 class AmbienceEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private voices: OscillatorNode[] = [];
+  private chordVoices: OscillatorNode[] = [];
+  private cfg: AmbienceConfig | null = null;
+  private chordIndex = 0;
+  private chordTimer = 0;
+  private pluckTimer = 0;
+  private plucksPlayed = 0;
   private filter: BiquadFilterNode | null = null;
   private muted = false;
   private listeners = new Set<() => void>();
@@ -295,6 +301,9 @@ class AmbienceEngine {
       masterGain: this.masterGain,
       targetLevel: MASTER_LEVEL,
       voiceFrequencies: this.voices.map((v) => Math.round(v.frequency.value * 10) / 10),
+      chordIndex: this.chordIndex,
+      chordFrequencies: this.chordVoices.map((v) => Math.round(v.frequency.value * 10) / 10),
+      plucksPlayed: this.plucksPlayed,
     };
   }
 
@@ -341,11 +350,11 @@ class AmbienceEngine {
     ctx.onstatechange = () => this.notify();
 
     const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -20;
-    compressor.knee.value = 18;
-    compressor.ratio.value = 4;
-    compressor.attack.value = 0.08;
-    compressor.release.value = 0.45;
+    compressor.threshold.value = -16;
+    compressor.knee.value = 12;
+    compressor.ratio.value = 10;
+    compressor.attack.value = 0.03;
+    compressor.release.value = 0.35;
     compressor.connect(ctx.destination);
 
     this.master = ctx.createGain();
@@ -356,7 +365,7 @@ class AmbienceEngine {
     this.filter.type = 'lowpass';
     // Planet cutoffs describe character, not a ceiling that removes every
     // phone-audible harmonic. Keep the warmth, open the pad enough to hear.
-    this.filter.frequency.value = Math.max(850, cfg.cutoff * 2.3);
+    this.filter.frequency.value = Math.max(1400, cfg.cutoff * 3.2);
     this.filter.Q.value = 0.45;
     this.filter.connect(this.master);
 
@@ -372,12 +381,12 @@ class AmbienceEngine {
     // Deep root for headphones, then a restrained harmonic ladder. The
     // octave + fifth-above-octave carry the sound on small speakers;
     // upper voices are only a soft cinematic sheen, never sparkle.
-    mk('sine', cfg.root, 0.30);                    // fundamental
-    mk('sine', cfg.root * 2, 0.34, -3);            // octave — phone-audible body
-    mk('sine', cfg.root * 3, 0.20, 4);             // fifth above octave
-    mk('triangle', cfg.root * 4, 0.085, -5);       // second octave pad
-    mk('sine', cfg.root * 5, 0.045, 3);            // warm major-third harmonic
-    mk('sine', cfg.root * 6, 0.028, -4);           // gentle shimmer
+    mk('sine', cfg.root, 0.38);                    // fundamental
+    mk('sine', cfg.root * 2, 0.48, -3);            // octave — phone-audible body
+    mk('sine', cfg.root * 3, 0.30, 4);             // fifth above octave
+    mk('triangle', cfg.root * 4, 0.14, -5);        // second octave pad
+    mk('sine', cfg.root * 5, 0.075, 3);            // warm major-third harmonic
+    mk('sine', cfg.root * 6, 0.045, -4);           // gentle shimmer
 
     // Filtered brown noise — deep-space air, now in an audible band.
     const len = ctx.sampleRate * 4;
@@ -393,7 +402,7 @@ class AmbienceEngine {
     noise.buffer = buf; noise.loop = true;
     const nFilter = ctx.createBiquadFilter();
     nFilter.type = 'bandpass'; nFilter.frequency.value = 520; nFilter.Q.value = 0.35;
-    const nGain = ctx.createGain(); nGain.gain.value = 0.055;
+    const nGain = ctx.createGain(); nGain.gain.value = 0.075;
     noise.connect(nFilter); nFilter.connect(nGain); nGain.connect(this.master);
     noise.start();
 
@@ -404,6 +413,8 @@ class AmbienceEngine {
     lfo.connect(lfoGain); lfoGain.connect(this.filter.frequency);
     lfo.start();
 
+    this.cfg = cfg;
+    this.startChordPad(cfg);
     this.started = true;
     this.fadeTo(MASTER_LEVEL, 2.2);
     this.notify();
@@ -421,15 +432,113 @@ class AmbienceEngine {
       osc.frequency.exponentialRampToValueAtTime(freq * 1.012, t + 1.4);
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(i === 0 ? 0.16 : 0.07, t + 0.16);
+      gain.gain.exponentialRampToValueAtTime(i === 0 ? 0.24 : 0.11, t + 0.16);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
       osc.connect(gain); gain.connect(this.master!);
       osc.start(t); osc.stop(t + 2.2);
     });
   }
 
+  /** Slow cinematic progression (i – VI – III – VII in the planet key),
+   *  chord pad voices in the phone-audible band + sparse soft plucks,
+   *  so the ambience feels like an ambient score, not a static drone. */
+  private static PROGRESSION: { rootSemi: number; tones: number[] }[] = [
+    { rootSemi: 0, tones: [0, 3, 7, 14] },    // i  (minor, add9 colour)
+    { rootSemi: -4, tones: [0, 4, 7, 14] },   // VI (major)
+    { rootSemi: 3, tones: [0, 4, 7, 11] },    // III (major)
+    { rootSemi: -2, tones: [0, 4, 7, 14] },   // VII (major)
+  ];
+
+  private chordFreqs(): number[] {
+    const root = this.cfg?.root ?? 55;
+    const chord = AmbienceEngine.PROGRESSION[this.chordIndex % AmbienceEngine.PROGRESSION.length];
+    // root*4 puts the pad at 196–392Hz — clearly audible on phone speakers.
+    return chord.tones.map(
+      (semi) => root * 4 * Math.pow(2, (chord.rootSemi + semi) / 12),
+    );
+  }
+
+  private startChordPad(cfg: AmbienceConfig) {
+    if (!this.ctx || !this.master) return;
+    const ctx = this.ctx;
+    this.cfg = cfg;
+    const gains = [0.16, 0.13, 0.11, 0.07];
+    this.chordFreqs().forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      o.type = i < 2 ? 'triangle' : 'sine';
+      o.frequency.value = freq;
+      o.detune.value = i % 2 === 0 ? -4 : 4;
+      const g = ctx.createGain(); g.gain.value = gains[i] ?? 0.08;
+      o.connect(g); g.connect(this.filter!);
+      o.start();
+      this.chordVoices.push(o);
+    });
+    // Advance the progression every ~9s with a long glide between chords.
+    window.clearInterval(this.chordTimer);
+    this.chordTimer = window.setInterval(() => {
+      if (!this.started) return;
+      this.chordIndex = (this.chordIndex + 1) % AmbienceEngine.PROGRESSION.length;
+      this.retargetChord(4.5);
+      this.notify();
+    }, 9000);
+    this.schedulePluck();
+  }
+
+  private retargetChord(secs: number) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.chordFreqs().forEach((freq, i) => {
+      const voice = this.chordVoices[i];
+      if (!voice) return;
+      voice.frequency.cancelScheduledValues(t);
+      voice.frequency.setValueAtTime(Math.max(voice.frequency.value, 1), t);
+      voice.frequency.exponentialRampToValueAtTime(freq, t + secs);
+    });
+  }
+
+  /** One soft plucked note from the current chord every few seconds —
+   *  sparse and low, like a distant piano in a large hall. No sparkle. */
+  private schedulePluck() {
+    window.clearTimeout(this.pluckTimer);
+    const delay = 2600 + Math.random() * 2200;
+    this.pluckTimer = window.setTimeout(() => {
+      this.playPluck();
+      if (this.started) this.schedulePluck();
+    }, delay);
+  }
+
+  private playPluck() {
+    if (!this.ctx || !this.master || this.muted || this.ctx.state !== 'running') return;
+    const ctx = this.ctx;
+    const freqs = this.chordFreqs();
+    const base = freqs[Math.floor(Math.random() * freqs.length)];
+    const freq = base * 2; // one octave above the pad — singable, phone-clear
+    const t = ctx.currentTime;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1600; lp.Q.value = 0.4;
+    lp.connect(this.master);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.20, t + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
+    gain.connect(lp);
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle'; osc.frequency.value = freq;
+    osc.connect(gain);
+    const harm = ctx.createOscillator();
+    harm.type = 'sine'; harm.frequency.value = freq * 2;
+    const harmGain = ctx.createGain(); harmGain.gain.value = 0.25;
+    harm.connect(harmGain); harmGain.connect(gain);
+    osc.start(t); harm.start(t);
+    osc.stop(t + 3.4); harm.stop(t + 3.4);
+    this.plucksPlayed += 1;
+    this.notify();
+  }
+
   crossfade(cfg: AmbienceConfig) {
     if (!this.ctx || !this.started) return;
+    this.cfg = cfg;
+    this.retargetChord(3.2);
     const t = this.ctx.currentTime;
     const ramp = (p: AudioParam, v: number) => {
       p.cancelScheduledValues(t);
@@ -439,7 +548,7 @@ class AmbienceEngine {
     [1, 2, 3, 4, 5, 6].forEach((multiple, i) => {
       if (this.voices[i]) ramp(this.voices[i].frequency, cfg.root * multiple);
     });
-    if (this.filter) ramp(this.filter.frequency, Math.max(850, cfg.cutoff * 2.3));
+    if (this.filter) ramp(this.filter.frequency, Math.max(1400, cfg.cutoff * 3.2));
   }
 
   fadeTo(v: number, secs: number) {
