@@ -7,7 +7,7 @@ import type { QualitySettings } from '../lib/quality';
  * Background: photographic-depth nebula (layered soft gas + dark dust
  * lanes), steady realistic starfield in three depth layers, slow
  * parallax, vignette. No sparkles/glitter — restrained and cinematic.
- * Sound: WebAudio deep-space pad. The fundamental stays deep, but
+ * Sound: original WebAudio score — driving piano arpeggios + swelling string pad (I–V–vi–IV), building over ~60s, transposed per planet. The fundamental stays deep, but
  * octave/fifth harmonics sit in the range phone speakers can actually
  * reproduce. No audio files, nothing copyrighted. The context is
  * created/resumed synchronously inside a user gesture (BEGIN JOURNEY,
@@ -268,31 +268,47 @@ const MASTER_LEVEL = 0.42;
 class AmbienceEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private voices: OscillatorNode[] = [];
-  private chordVoices: OscillatorNode[] = [];
+  private musicBus: GainNode | null = null;
+  private reverb: ConvolverNode | null = null;
   private cfg: AmbienceConfig | null = null;
-  private chordIndex = 0;
-  private chordTimer = 0;
-  private pluckTimer = 0;
-  private plucksPlayed = 0;
-  private filter: BiquadFilterNode | null = null;
   private muted = false;
   private listeners = new Set<() => void>();
+  private scheduler = 0;
+  private nextStepTime = 0;
+  private step = 0; // eighth-note steps; 8 per bar
+  private notesPlayed = 0;
   started = false;
+
+  /* Original composition (not any existing film score): a driving
+     piano-arpeggio + swelling string-pad piece in a hopeful major
+     progression I–V–vi–IV, transposed per planet. Intensity builds
+     over four 8-bar loops (~60s), then breathes back down. */
+  private static BPM = 126;
+  private static PROGRESSION: { rootSemi: number; minor: boolean }[] = [
+    { rootSemi: 0, minor: false },  // I
+    { rootSemi: 7, minor: false },  // V
+    { rootSemi: 9, minor: true },   // vi
+    { rootSemi: 5, minor: false },  // IV
+    { rootSemi: 0, minor: false },  // I
+    { rootSemi: 7, minor: false },  // V
+    { rootSemi: 9, minor: true },   // vi
+    { rootSemi: 5, minor: false },  // IV
+  ];
+  // Original arpeggio figure (chord-tone indices, 2 bars of eighths).
+  private static ARP = [0, 1, 2, 3, 2, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1, 2];
 
   get state(): AudioContextState | 'unstarted' {
     return this.ctx?.state ?? 'unstarted';
   }
-
-  get masterGain(): number {
-    return this.master?.gain.value ?? 0;
-  }
-
-  /** True only when sound is genuinely audible, not merely preferred. */
+  get masterGain(): number { return this.master?.gain.value ?? 0; }
   get playing(): boolean {
     return this.started && !this.muted && this.ctx?.state === 'running' && this.masterGain > 0.01;
   }
-
+  private get bar(): number { return Math.floor(this.step / 8); }
+  private get intensity(): number {
+    // 0..1 across four 8-bar loops, then reset (build ~60s).
+    return (this.bar % 32) / 31;
+  }
   snapshot() {
     return {
       started: this.started,
@@ -300,40 +316,31 @@ class AmbienceEngine {
       playing: this.playing,
       masterGain: this.masterGain,
       targetLevel: MASTER_LEVEL,
-      voiceFrequencies: this.voices.map((v) => Math.round(v.frequency.value * 10) / 10),
-      chordIndex: this.chordIndex,
-      chordFrequencies: this.chordVoices.map((v) => Math.round(v.frequency.value * 10) / 10),
-      plucksPlayed: this.plucksPlayed,
+      score: 'original piano arpeggio + string pad, I-V-vi-IV',
+      bpm: AmbienceEngine.BPM,
+      bar: this.bar,
+      intensity: Math.round(this.intensity * 100) / 100,
+      notesPlayed: this.notesPlayed,
+      rootHz: this.cfg?.root ?? null,
     };
   }
-
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
+  private notify() { this.listeners.forEach((l) => l()); }
 
-  private notify() {
-    this.listeners.forEach((listener) => listener());
-  }
-
-  /**
-   * Create/resume synchronously in the caller's gesture handler. This is
-   * the iOS unlock path: BEGIN JOURNEY and the toggle call it directly,
-   * rather than relying on a later effect or animation frame.
-   */
   unlock(cfg: AmbienceConfig, feedback = false): boolean {
     this.muted = false;
     if (!this.started) this.start(cfg);
     else this.crossfade(cfg);
     if (!this.ctx) return false;
-    // A one-sample silent buffer started in the same gesture is the
-    // long-standing iOS unlock nudge; the pad oscillators also start here.
     try {
       const tick = this.ctx.createBufferSource();
       tick.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
       tick.connect(this.ctx.destination);
       tick.start(0);
-    } catch { /* context resume below is the primary unlock */ }
+    } catch { /* resume below is primary */ }
     void this.ctx.resume().then(() => this.notify()).catch(() => this.notify());
     this.fadeTo(MASTER_LEVEL, feedback ? 0.9 : 2.2);
     if (feedback) this.feedbackSwell(cfg);
@@ -347,213 +354,199 @@ class AmbienceEngine {
     if (!AC) return;
     const ctx = new AC();
     this.ctx = ctx;
+    this.cfg = cfg;
     ctx.onstatechange = () => this.notify();
 
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -16;
-    compressor.knee.value = 12;
-    compressor.ratio.value = 10;
-    compressor.attack.value = 0.03;
-    compressor.release.value = 0.35;
-    compressor.connect(ctx.destination);
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -14;
+    limiter.knee.value = 10;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.02;
+    limiter.release.value = 0.3;
+    limiter.connect(ctx.destination);
 
     this.master = ctx.createGain();
     this.master.gain.value = 0;
-    this.master.connect(compressor);
+    this.master.connect(limiter);
 
-    this.filter = ctx.createBiquadFilter();
-    this.filter.type = 'lowpass';
-    // Planet cutoffs describe character, not a ceiling that removes every
-    // phone-audible harmonic. Keep the warmth, open the pad enough to hear.
-    this.filter.frequency.value = Math.max(1400, cfg.cutoff * 3.2);
-    this.filter.Q.value = 0.45;
-    this.filter.connect(this.master);
+    this.musicBus = ctx.createGain();
+    this.musicBus.gain.value = 0.9;
+    this.musicBus.connect(this.master);
 
-    const mk = (type: OscillatorType, freq: number, gain: number, detune = 0) => {
-      const o = ctx.createOscillator();
-      o.type = type; o.frequency.value = freq; o.detune.value = detune;
-      const g = ctx.createGain(); g.gain.value = gain;
-      o.connect(g); g.connect(this.filter!);
-      o.start();
-      this.voices.push(o);
-      return o;
-    };
-    // Deep root for headphones, then a restrained harmonic ladder. The
-    // octave + fifth-above-octave carry the sound on small speakers;
-    // upper voices are only a soft cinematic sheen, never sparkle.
-    mk('sine', cfg.root, 0.38);                    // fundamental
-    mk('sine', cfg.root * 2, 0.48, -3);            // octave — phone-audible body
-    mk('sine', cfg.root * 3, 0.30, 4);             // fifth above octave
-    mk('triangle', cfg.root * 4, 0.14, -5);        // second octave pad
-    mk('sine', cfg.root * 5, 0.075, 3);            // warm major-third harmonic
-    mk('sine', cfg.root * 6, 0.045, -4);           // gentle shimmer
-
-    // Filtered brown noise — deep-space air, now in an audible band.
-    const len = ctx.sampleRate * 4;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      last = (last + 0.02 * white) / 1.02;
-      data[i] = last * 3.2;
+    // Generated hall reverb (exponential-decay noise impulse).
+    this.reverb = ctx.createConvolver();
+    const irLen = Math.floor(ctx.sampleRate * 2.8);
+    const ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < irLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6);
     }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf; noise.loop = true;
-    const nFilter = ctx.createBiquadFilter();
-    nFilter.type = 'bandpass'; nFilter.frequency.value = 520; nFilter.Q.value = 0.35;
-    const nGain = ctx.createGain(); nGain.gain.value = 0.075;
-    noise.connect(nFilter); nFilter.connect(nGain); nGain.connect(this.master);
-    noise.start();
+    this.reverb.buffer = ir;
+    const wet = ctx.createGain(); wet.gain.value = 0.32;
+    this.reverb.connect(wet); wet.connect(this.master);
 
-    // Slow breathing of the filter.
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.05;
-    const lfoGain = ctx.createGain(); lfoGain.gain.value = Math.max(160, cfg.cutoff * 0.38);
-    lfo.connect(lfoGain); lfoGain.connect(this.filter.frequency);
-    lfo.start();
+    // Deep root drone underneath, very low — felt more than heard.
+    const drone = ctx.createOscillator();
+    drone.type = 'sine'; drone.frequency.value = cfg.root * 2;
+    const droneGain = ctx.createGain(); droneGain.gain.value = 0.05;
+    drone.connect(droneGain); droneGain.connect(this.master);
+    drone.start();
+    this.drone = drone;
 
-    this.cfg = cfg;
-    this.startChordPad(cfg);
     this.started = true;
+    this.nextStepTime = ctx.currentTime + 0.08;
+    this.step = 0;
+    window.clearInterval(this.scheduler);
+    this.scheduler = window.setInterval(() => this.schedule(), 90);
     this.fadeTo(MASTER_LEVEL, 2.2);
     this.notify();
   }
+  private drone: OscillatorNode | null = null;
 
-  /** Immediate, warm confirmation when the visitor switches sound on. */
-  private feedbackSwell(cfg: AmbienceConfig) {
-    if (!this.ctx || !this.master) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    [cfg.root * 4, cfg.root * 6].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.012, t + 1.4);
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(i === 0 ? 0.24 : 0.11, t + 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
-      osc.connect(gain); gain.connect(this.master!);
-      osc.start(t); osc.stop(t + 2.2);
-    });
+  private schedule() {
+    if (!this.ctx || this.muted) return;
+    const stepDur = 60 / AmbienceEngine.BPM / 2; // eighth notes
+    while (this.nextStepTime < this.ctx.currentTime + 0.28) {
+      this.playStep(this.step, this.nextStepTime);
+      this.nextStepTime += stepDur;
+      this.step += 1;
+    }
   }
 
-  /** Slow cinematic progression (i – VI – III – VII in the planet key),
-   *  chord pad voices in the phone-audible band + sparse soft plucks,
-   *  so the ambience feels like an ambient score, not a static drone. */
-  private static PROGRESSION: { rootSemi: number; tones: number[] }[] = [
-    { rootSemi: 0, tones: [0, 3, 7, 14] },    // i  (minor, add9 colour)
-    { rootSemi: -4, tones: [0, 4, 7, 14] },   // VI (major)
-    { rootSemi: 3, tones: [0, 4, 7, 11] },    // III (major)
-    { rootSemi: -2, tones: [0, 4, 7, 14] },   // VII (major)
-  ];
-
-  private chordFreqs(): number[] {
+  private chordTones(bar: number): number[] {
     const root = this.cfg?.root ?? 55;
-    const chord = AmbienceEngine.PROGRESSION[this.chordIndex % AmbienceEngine.PROGRESSION.length];
-    // root*4 puts the pad at 196–392Hz — clearly audible on phone speakers.
-    return chord.tones.map(
-      (semi) => root * 4 * Math.pow(2, (chord.rootSemi + semi) / 12),
-    );
+    const chord = AmbienceEngine.PROGRESSION[bar % 8];
+    const third = chord.minor ? 3 : 4;
+    // chord tones across two octaves, piano register (root*8 = 392–784Hz base)
+    const semis = [0, third, 7, 12, 12 + third, 19, 24];
+    return semis.map((semi) => root * 8 * Math.pow(2, (chord.rootSemi + semi) / 12));
   }
 
-  private startChordPad(cfg: AmbienceConfig) {
-    if (!this.ctx || !this.master) return;
+  private playStep(step: number, t: number) {
+    if (!this.ctx) return;
+    const bar = Math.floor(step / 8);
+    const inBar = step % 8;
+    const inten = (bar % 32) / 31;
+    const tones = this.chordTones(bar);
+    const root = this.cfg?.root ?? 55;
+    const chord = AmbienceEngine.PROGRESSION[bar % 8];
+
+    // String pad swell at each bar start.
+    if (inBar === 0) this.stringPad(tones.slice(0, 4), t, 0.05 + inten * 0.11);
+    // Bass pulse on beats (steps 0 and 4), stronger as it builds.
+    if (inBar === 0 || inBar === 4) {
+      const bassHz = root * 4 * Math.pow(2, chord.rootSemi / 12);
+      this.bassNote(bassHz, t, 0.10 + inten * 0.10);
+    }
+    // Driving piano arpeggio — always present, velocity follows build.
+    const idx = AmbienceEngine.ARP[step % 16];
+    const accent = inBar % 4 === 0 ? 1 : inBar % 2 === 0 ? 0.78 : 0.62;
+    const vel = accent * (0.34 + inten * 0.5);
+    this.pianoNote(tones[idx % tones.length], t, vel);
+    // Upper octave echo line enters in later loops.
+    if (inten > 0.45 && inBar % 2 === 0) {
+      this.pianoNote(tones[(idx + 2) % tones.length] * 2, t, vel * 0.42);
+    }
+    // Sparse high melody notes at peak intensity (original line).
+    if (inten > 0.72 && (step % 16 === 6 || step % 16 === 14)) {
+      this.pianoNote(tones[4] * 2, t, 0.5);
+    }
+    this.notesPlayed += 1;
+    if (step % 8 === 0) this.notify();
+  }
+
+  /** Synthesized piano: hammer attack, harmonic decay, velocity tone. */
+  private pianoNote(freq: number, t: number, velocity: number) {
+    if (!this.ctx || !this.musicBus) return;
     const ctx = this.ctx;
-    this.cfg = cfg;
-    const gains = [0.16, 0.13, 0.11, 0.07];
-    this.chordFreqs().forEach((freq, i) => {
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 900 + velocity * 2600;
+    lp.Q.value = 0.4;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(Math.max(velocity, 0.001), t + 0.008);
+    out.gain.exponentialRampToValueAtTime(velocity * 0.32, t + 0.28);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+    lp.connect(out);
+    out.connect(this.musicBus);
+    if (this.reverb) out.connect(this.reverb);
+    const partials: [number, number, OscillatorType][] = [
+      [1, 1, 'triangle'], [2, 0.42, 'sine'], [3, 0.16, 'sine'], [4.01, 0.06, 'sine'],
+    ];
+    for (const [mult, amp, type] of partials) {
       const o = ctx.createOscillator();
-      o.type = i < 2 ? 'triangle' : 'sine';
-      o.frequency.value = freq;
-      o.detune.value = i % 2 === 0 ? -4 : 4;
-      const g = ctx.createGain(); g.gain.value = gains[i] ?? 0.08;
-      o.connect(g); g.connect(this.filter!);
-      o.start();
-      this.chordVoices.push(o);
-    });
-    // Advance the progression every ~9s with a long glide between chords.
-    window.clearInterval(this.chordTimer);
-    this.chordTimer = window.setInterval(() => {
-      if (!this.started) return;
-      this.chordIndex = (this.chordIndex + 1) % AmbienceEngine.PROGRESSION.length;
-      this.retargetChord(4.5);
-      this.notify();
-    }, 9000);
-    this.schedulePluck();
+      o.type = type; o.frequency.value = freq * mult;
+      const g = ctx.createGain(); g.gain.value = amp;
+      o.connect(g); g.connect(lp);
+      o.start(t); o.stop(t + 2.5);
+    }
   }
 
-  private retargetChord(secs: number) {
+  /** Swelling string pad: detuned saws through a dark lowpass, slow attack. */
+  private stringPad(freqs: number[], t: number, level: number) {
+    if (!this.ctx || !this.musicBus) return;
+    const ctx = this.ctx;
+    const barDur = (60 / AmbienceEngine.BPM) * 4;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1150; lp.Q.value = 0.5;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(level, t + barDur * 0.55);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + barDur * 1.25);
+    lp.connect(out); out.connect(this.musicBus);
+    if (this.reverb) out.connect(this.reverb);
+    for (const freq of freqs) {
+      for (const det of [-7, 0, 7]) {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth'; o.frequency.value = freq / 2; o.detune.value = det;
+        const g = ctx.createGain(); g.gain.value = 0.16;
+        o.connect(g); g.connect(lp);
+        o.start(t); o.stop(t + barDur * 1.3);
+      }
+    }
+  }
+
+  private bassNote(freq: number, t: number, velocity: number) {
+    if (!this.ctx || !this.musicBus) return;
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = 'sine'; o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(velocity, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+    o.connect(g); g.connect(this.musicBus);
+    o.start(t); o.stop(t + 0.9);
+  }
+
+  private feedbackSwell(cfg: AmbienceConfig) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.chordFreqs().forEach((freq, i) => {
-      const voice = this.chordVoices[i];
-      if (!voice) return;
-      voice.frequency.cancelScheduledValues(t);
-      voice.frequency.setValueAtTime(Math.max(voice.frequency.value, 1), t);
-      voice.frequency.exponentialRampToValueAtTime(freq, t + secs);
-    });
-  }
-
-  /** One soft plucked note from the current chord every few seconds —
-   *  sparse and low, like a distant piano in a large hall. No sparkle. */
-  private schedulePluck() {
-    window.clearTimeout(this.pluckTimer);
-    const delay = 2600 + Math.random() * 2200;
-    this.pluckTimer = window.setTimeout(() => {
-      this.playPluck();
-      if (this.started) this.schedulePluck();
-    }, delay);
-  }
-
-  private playPluck() {
-    if (!this.ctx || !this.master || this.muted || this.ctx.state !== 'running') return;
-    const ctx = this.ctx;
-    const freqs = this.chordFreqs();
-    const base = freqs[Math.floor(Math.random() * freqs.length)];
-    const freq = base * 2; // one octave above the pad — singable, phone-clear
-    const t = ctx.currentTime;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 1600; lp.Q.value = 0.4;
-    lp.connect(this.master);
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.20, t + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
-    gain.connect(lp);
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle'; osc.frequency.value = freq;
-    osc.connect(gain);
-    const harm = ctx.createOscillator();
-    harm.type = 'sine'; harm.frequency.value = freq * 2;
-    const harmGain = ctx.createGain(); harmGain.gain.value = 0.25;
-    harm.connect(harmGain); harmGain.connect(gain);
-    osc.start(t); harm.start(t);
-    osc.stop(t + 3.4); harm.stop(t + 3.4);
-    this.plucksPlayed += 1;
-    this.notify();
+    this.pianoNote(cfg.root * 16, t, 0.5);
+    this.pianoNote(cfg.root * 16 * 1.5, t + 0.12, 0.42);
   }
 
   crossfade(cfg: AmbienceConfig) {
     if (!this.ctx || !this.started) return;
     this.cfg = cfg;
-    this.retargetChord(3.2);
-    const t = this.ctx.currentTime;
-    const ramp = (p: AudioParam, v: number) => {
-      p.cancelScheduledValues(t);
-      p.setValueAtTime(Math.max(p.value, 0.0001), t);
-      p.exponentialRampToValueAtTime(Math.max(v, 0.0001), t + 2.8);
-    };
-    [1, 2, 3, 4, 5, 6].forEach((multiple, i) => {
-      if (this.voices[i]) ramp(this.voices[i].frequency, cfg.root * multiple);
-    });
-    if (this.filter) ramp(this.filter.frequency, Math.max(1400, cfg.cutoff * 3.2));
+    if (this.drone) {
+      const t = this.ctx.currentTime;
+      this.drone.frequency.cancelScheduledValues(t);
+      this.drone.frequency.setValueAtTime(Math.max(this.drone.frequency.value, 1), t);
+      this.drone.frequency.exponentialRampToValueAtTime(cfg.root * 2, t + 2.5);
+    }
+    this.notify();
   }
 
   fadeTo(v: number, secs: number) {
     if (!this.ctx || !this.master) return;
+    const wasMuted = this.muted;
     this.muted = v <= 0;
+    if (wasMuted && !this.muted && this.ctx) {
+      // Resync the sequencer after a mute/hidden period.
+      this.nextStepTime = Math.max(this.nextStepTime, this.ctx.currentTime + 0.06);
+    }
     const t = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setValueAtTime(this.master.gain.value, t);

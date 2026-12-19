@@ -19,9 +19,14 @@
 }
 .page-title { font-size: clamp(2.2rem, 6vw, 4.6rem); line-height: 1.04; letter-spacing: 0.08em; margin-top: 1.2rem; }
 .page-planet {
+  position: relative; overflow: hidden;
   width: clamp(180px, 26vw, 340px); aspect-ratio: 1; border-radius: 9999px;
   background-size: cover; background-position: center; animation: planet-float 9s ease-in-out infinite;
+  box-shadow: inset -52px -30px 70px rgba(2,3,10,.88), inset 18px 14px 44px rgba(255,240,214,.14), 0 24px 70px rgba(0,0,0,.55);
 }
+.page-planet::after { content:''; position:absolute; inset:0; border-radius:50%;
+  background: radial-gradient(90% 90% at 30% 26%, transparent 42%, rgba(2,3,10,.38) 72%, rgba(2,3,10,.92) 100%),
+              linear-gradient(102deg, transparent 46%, rgba(2,3,10,.55) 78%, rgba(2,3,10,.96) 100%); }
 @keyframes planet-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
 .page-body { padding: 0 6% 7rem; }
 .page-section { margin-top: 3.5rem; }

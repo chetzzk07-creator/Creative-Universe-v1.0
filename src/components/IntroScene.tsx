@@ -226,16 +226,16 @@ function SceneInner({ theme, params, mobile, quality }: { theme: Theme; params: 
         }
       });
     }
-    if (atmoMat.current) atmoMat.current.uniforms.uOpacity.value = p.planet * 0.3;
+    if (atmoMat.current) atmoMat.current.uniforms.uOpacity.value = p.planet * 0.2;
     if (planetMesh.current) planetMesh.current.rotation.y += delta * 0.022;
     if (ringMesh.current) ringMesh.current.rotation.z += delta * 0.006;
   });
 
   return (
     <>
-      <ambientLight intensity={light ? 0.55 : 0.1} />
-      <directionalLight position={[-6, 3.5, 5]} intensity={light ? 2.6 : 4.2} color={light ? '#ffe9cf' : '#ffd9ae'} />
-      <directionalLight position={[7, -2, 3]} intensity={0.55} color="#8b7bff" />
+      <ambientLight intensity={light ? 0.34 : 0.03} />
+      <directionalLight position={[-8, 3.5, 4]} intensity={light ? 2.8 : 3.8} color={light ? '#ffe9cf' : '#ffd9ae'} />
+      <directionalLight position={[7, -2, -4]} intensity={0.35} color="#8b7bff" />
       {/* Stage 1 — void glow */}
       <sprite position={[0.4, 0.3, -9]} scale={[13, 8, 1]}>
         <spriteMaterial ref={glowMat} map={glowTex} transparent opacity={0} depthWrite={false} blending={light ? THREE.NormalBlending : THREE.AdditiveBlending} />
@@ -276,7 +276,7 @@ function SceneInner({ theme, params, mobile, quality }: { theme: Theme; params: 
       <group ref={planetGroup}>
         <mesh ref={planetMesh} rotation={[0, 2.4, 0]}>
           <sphereGeometry args={[2.0, quality.tier === 'high' ? 64 : 36, quality.tier === 'high' ? 64 : 36]} />
-          <meshStandardMaterial map={pTex} bumpMap={pTex} bumpScale={0.015} roughness={0.92} metalness={0} color={light ? '#f3e2c8' : '#ffffff'} transparent opacity={0} />
+          <meshStandardMaterial map={pTex} bumpMap={pTex} bumpScale={0.25} roughness={0.97} metalness={0} color={light ? '#f3e2c8' : '#ffffff'} transparent opacity={0} />
         </mesh>
         {/* atmosphere rim */}
         <mesh scale={1.045}>
@@ -293,7 +293,7 @@ function SceneInner({ theme, params, mobile, quality }: { theme: Theme; params: 
           />
         </mesh>
         <mesh ref={ringMesh} geometry={ringGeo} rotation={[-1.34, 0, -0.30]}>
-          <meshStandardMaterial map={rTex} transparent opacity={0} side={THREE.DoubleSide} depthWrite={false} roughness={0.85} metalness={0} emissive={light ? '#8a6f4d' : '#4a3826'} emissiveMap={rTex} emissiveIntensity={0.35} />
+          <meshStandardMaterial map={rTex} transparent opacity={0} side={THREE.DoubleSide} depthWrite={false} roughness={0.85} metalness={0} emissive={light ? '#8a6f4d' : '#4a3826'} emissiveMap={rTex} emissiveIntensity={0.12} />
         </mesh>
         {/* Planet shadow cast across the rings (dark arc, sun from upper-left) */}
         <mesh rotation={[-1.34, 0, -0.30]} position={[0, 0, 0.012]}>

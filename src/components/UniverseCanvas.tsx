@@ -72,8 +72,8 @@ const atmosphereFragment = /* glsl */ `
   void main() {
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
     vec3 n = normalize(vNormal);
-    float fresnel = pow(1.0 - abs(dot(viewDir, n)), 4.2);
-    float sunSide = 0.35 + 0.65 * clamp(dot(n, normalize(vec3(-0.62, 0.42, 0.66))) * 0.5 + 0.5, 0.0, 1.0);
+    float fresnel = pow(1.0 - abs(dot(viewDir, n)), 5.5);
+    float sunSide = 0.06 + 0.94 * clamp(dot(n, normalize(vec3(-0.72, 0.38, 0.42))) * 0.5 + 0.5, 0.0, 1.0);
     gl_FragColor = vec4(uColor, fresnel * uIntensity * sunSide);
   }
 `;
@@ -82,7 +82,7 @@ function Atmosphere({
   radius,
   color,
   intensity,
-  scale = 1.09,
+  scale = 1.035,
 }: {
   radius: number;
   color: string;
@@ -394,7 +394,7 @@ function NebulaFilaments({ count, theme, reducedMotion }: { count: number; theme
   return (
     <points ref={ref} geometry={geometry}>
       <pointsMaterial map={tex} size={0.09} sizeAttenuation vertexColors transparent
-        opacity={theme === 'dark' ? 0.42 : 0.32} depthWrite={false} blending={THREE.AdditiveBlending} />
+        opacity={theme === 'dark' ? 0.26 : 0.2} depthWrite={false} blending={THREE.AdditiveBlending} />
     </points>
   );
 }
@@ -664,6 +664,8 @@ function Planet({
   const glowTexture = useMemo(() => makeGlowTexture(destination.glow, 0.55), [destination.glow]);
   const [x, y, z] = destination.position;
   const r = destination.radius;
+  // Depth haze: farther planets sit slightly darker/cooler in the void.
+  const depthTint = z <= -0.15 ? '#c9cfdd' : '#ffffff';
 
   useFrame((state, delta) => {
     if (!group.current) return;
@@ -681,7 +683,7 @@ function Planet({
     const s = THREE.MathUtils.lerp(group.current.scale.x, targetScale, 0.07);
     group.current.scale.setScalar(s);
     if (glowMat.current) {
-      const target = selected ? 0.55 : hovered ? 0.4 : 0.13;
+      const target = selected ? 0.34 : hovered ? 0.22 : 0.045;
       glowMat.current.opacity = THREE.MathUtils.lerp(glowMat.current.opacity, target, 0.08);
     }
   });
@@ -689,12 +691,12 @@ function Planet({
   return (
     <>
       <group ref={group} position={[x, y, z]}>
-        <sprite scale={[r * 4.2, r * 4.2, 1]}>
+        <sprite scale={[r * 3.1, r * 3.1, 1]}>
           <spriteMaterial
             ref={glowMat}
             map={glowTexture}
             transparent
-            opacity={0.13}
+            opacity={0.045}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
           />
@@ -756,13 +758,13 @@ function Planet({
               <meshStandardMaterial
                 map={surface}
                 bumpMap={surface}
-                bumpScale={0.035}
-                roughnessMap={surface}
-                roughness={0.93}
+                bumpScale={0.6}
+                roughness={0.96}
                 metalness={0.0}
-                emissive={cityLights ? '#ffb46a' : destination.palette[1]}
-                emissiveMap={cityLights ?? surface}
-                emissiveIntensity={cityLights ? (theme === 'dark' ? 0.7 : 0.25) : theme === 'dark' ? 0.03 : 0.015}
+                color={depthTint}
+                emissive={cityLights ? '#ffb46a' : '#000000'}
+                emissiveMap={cityLights ?? undefined}
+                emissiveIntensity={cityLights ? (theme === 'dark' ? 0.32 : 0.1) : 0}
               />
             </mesh>
             {/* Independent cloud shell drifting over the surface. */}
@@ -779,7 +781,7 @@ function Planet({
             <Atmosphere
               radius={r}
               color={destination.glow}
-              intensity={theme === 'dark' ? 0.58 : 0.3}
+              intensity={theme === 'dark' ? 0.5 : 0.26}
             />
           </>
         )}
@@ -827,7 +829,7 @@ function GiantPlanet({
         <spriteMaterial
           map={glowTexture}
           transparent
-          opacity={theme === 'dark' ? 0.4 : 0.22}
+          opacity={theme === 'dark' ? 0.22 : 0.12}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -837,13 +839,9 @@ function GiantPlanet({
         <meshStandardMaterial
           map={surface}
           bumpMap={surface}
-          bumpScale={0.06}
-          roughnessMap={surface}
-          roughness={0.94}
+          bumpScale={0.35}
+          roughness={0.97}
           metalness={0.0}
-          emissive="#3a2412"
-          emissiveMap={surface}
-          emissiveIntensity={theme === 'dark' ? 0.04 : 0.02}
         />
       </mesh>
       <mesh ref={cloudMesh} rotation={[0.12, 0.5, -0.14]}>
@@ -851,13 +849,13 @@ function GiantPlanet({
         <meshStandardMaterial
           map={clouds}
           transparent
-          opacity={theme === 'dark' ? 0.34 : 0.24}
+          opacity={theme === 'dark' ? 0.2 : 0.14}
           depthWrite={false}
           roughness={1}
         />
       </mesh>
       {/* Bright thin atmospheric rim along the limb, as on the board. */}
-      <Atmosphere radius={R} color="#cfe6ff" intensity={theme === 'dark' ? 1.05 : 0.5} scale={1.012} />
+      <Atmosphere radius={R} color="#cfe6ff" intensity={theme === 'dark' ? 0.85 : 0.42} scale={1.008} />
       <group rotation={[Math.PI / 2.08, 0, -0.16]}>
         {[1.18, 1.3, 1.44, 1.6].map((k, i) => (
           <mesh key={k}>
@@ -910,7 +908,7 @@ function MediumPlanet({
         <spriteMaterial
           map={glowTexture}
           transparent
-          opacity={theme === 'dark' ? 0.24 : 0.14}
+          opacity={theme === 'dark' ? 0.13 : 0.08}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -920,13 +918,12 @@ function MediumPlanet({
         <meshStandardMaterial
           map={surface}
           bumpMap={surface}
-          bumpScale={0.05}
-          roughnessMap={surface}
-          roughness={0.92}
+          bumpScale={0.7}
+          roughness={0.96}
           metalness={0.0}
           emissive="#ffb46a"
           emissiveMap={cityLights}
-          emissiveIntensity={theme === 'dark' ? 0.7 : 0.25}
+          emissiveIntensity={theme === 'dark' ? 0.3 : 0.1}
         />
       </mesh>
       <mesh ref={cloudMesh} rotation={[0.06, 1.8, -0.05]}>
@@ -934,18 +931,18 @@ function MediumPlanet({
         <meshStandardMaterial
           map={clouds}
           transparent
-          opacity={theme === 'dark' ? 0.42 : 0.3}
+          opacity={theme === 'dark' ? 0.26 : 0.18}
           depthWrite={false}
           roughness={1}
         />
       </mesh>
-      <Atmosphere radius={0.73} color="#f0b46a" intensity={theme === 'dark' ? 0.66 : 0.32} scale={1.05} />
+      <Atmosphere radius={0.73} color="#f0b46a" intensity={theme === 'dark' ? 0.55 : 0.28} scale={1.03} />
       {/* Sun glint on the upper-left limb, as on the board. */}
       <sprite position={[-0.52, 0.52, 0.35]} scale={[0.85, 0.85, 1]}>
         <spriteMaterial
           map={glintTex}
           transparent
-          opacity={theme === 'dark' ? 0.9 : 0.5}
+          opacity={theme === 'dark' ? 0.55 : 0.3}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -1147,18 +1144,18 @@ function Scene(props: SceneProps) {
 
   return (
     <>
-      <ambientLight intensity={props.theme === 'dark' ? 0.16 : 0.34} />
-      <hemisphereLight args={props.theme === 'dark' ? ['#8fb4e8', '#2a1608', 0.14] : ['#bcd2f2', '#8a5a28', 0.5]} />
-      {/* Key light from the nebula core direction: realistic terminators. */}
+      <ambientLight intensity={props.theme === 'dark' ? 0.05 : 0.24} />
+      <hemisphereLight args={props.theme === 'dark' ? ['#8fb4e8', '#1a0f06', 0.05] : ['#bcd2f2', '#8a5a28', 0.34]} />
+      {/* One strong key from upper-left: deep terminators, dark sides truly dark. */}
       <directionalLight
-        position={[-7, 5, 7]}
-        intensity={props.theme === 'dark' ? 5.4 : 5.2}
-        color="#ffe0b8"
+        position={[-9, 4.5, 5]}
+        intensity={props.theme === 'dark' ? 4.3 : 3.8}
+        color="#ffe3c0"
       />
-      <pointLight position={[-2.65, 1.57, 2.5]} intensity={11} color="#f59e0b" distance={24} />
-      <pointLight position={[4.5, 3.2, 4]} intensity={5} color="#8b5cf6" distance={22} />
-      {/* Cool rim light from behind-right: separates limbs from the void. */}
-      <directionalLight position={[8, 2.5, -6]} intensity={props.theme === 'dark' ? 1.5 : 0.6} color="#7fb2ff" />
+      {/* Faint warm bounce from the nebula core only. */}
+      <pointLight position={[-2.65, 1.57, 2.5]} intensity={2.2} color="#f59e0b" distance={18} />
+      {/* Cool rim from behind-right: separates limbs from the void. */}
+      <directionalLight position={[8, 2.5, -6]} intensity={props.theme === 'dark' ? 0.85 : 0.4} color="#7fb2ff" />
 
       <Nebula
         theme={props.theme}
