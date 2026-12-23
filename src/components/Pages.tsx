@@ -525,33 +525,59 @@ export function PhotographyWorld({ navigate, theme, onToggleTheme }: PageProps) 
 /* ---------------- Motion Moon ---------------- */
 
 function MotionCard({ item }: { item: MediaItem }) {
-  const [playing, setPlaying] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // Every Motion Moon reel is portrait 9:16. Keep its true frame: never
+  // force it into a landscape/4:5 box with object-fit:cover (that zoom-crops).
+  const ratio = item.width && item.height ? `${item.width} / ${item.height}` : '9 / 16';
+
+  const play = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    setFailed(false);
+    // Call play() synchronously inside the tap gesture. Mounting a fresh
+    // autoPlay <video> after setState loses the gesture on iOS/Android,
+    // which left videos paused / "not playing properly".
+    const attempt = video.play();
+    if (attempt) attempt.catch(() => setFailed(true));
+    setStarted(true);
+  };
+
   return (
     <article className="motion-card">
-      {playing ? (
+      <div className="motion-frame" style={{ aspectRatio: ratio }}>
         <video
+          ref={videoRef}
           src={item.video}
           poster={item.poster}
-          controls
-          autoPlay
+          controls={started}
           playsInline
-          preload="metadata"
+          preload="none"
           aria-label={item.title}
+          onPlay={() => setStarted(true)}
+          onError={() => setFailed(true)}
         />
-      ) : (
-        <button
-          type="button"
-          className="motion-poster"
-          onClick={() => setPlaying(true)}
-          aria-label={`Play ${item.title}`}
-          data-cursor="button"
-        >
-          <img src={item.poster} alt="" loading="lazy" decoding="async" />
-          <span className="motion-play" aria-hidden="true">
-            ▶
-          </span>
-        </button>
-      )}
+        {!started && (
+          <button
+            type="button"
+            className="motion-poster"
+            onClick={play}
+            aria-label={`Play ${item.title}`}
+            data-cursor="button"
+          >
+            <img src={item.poster} alt="" loading="lazy" decoding="async" />
+            <span className="motion-play" aria-hidden="true">
+              ▶
+            </span>
+          </button>
+        )}
+        {failed && (
+          <button type="button" className="motion-retry" onClick={play} data-cursor="button">
+            Tap to retry
+          </button>
+        )}
+      </div>
       <p className="motion-title">
         {item.title}
         {item.durationSec ? <span> · {Math.round(item.durationSec)}s</span> : null}
