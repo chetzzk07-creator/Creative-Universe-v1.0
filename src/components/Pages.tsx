@@ -4,12 +4,7 @@ import gsap from 'gsap';
 import { destinations, links } from '../data/destinations';
 import { journalEntries, type JournalEntry } from '../data/journal';
 import manifest from '../data/media-manifest.json';
-import creatorTex from '../assets/textures/creator';
-import designTex from '../assets/textures/design';
-import photographyTex from '../assets/textures/photography';
-import motionTex from '../assets/textures/motion';
-import futureTex from '../assets/textures/future';
-import amberTex from '../assets/textures/amber';
+import JournalCover from './JournalCover';
 
 export interface MediaItem {
   id: string;
@@ -17,7 +12,7 @@ export interface MediaItem {
   title: string;
   category?: string;
   story?: string;
-  driveFileId: string;
+  driveFileId?: string;
   width?: number;
   height?: number;
   thumb?: string;
@@ -30,17 +25,22 @@ export interface MediaItem {
 const items = (manifest as { items: MediaItem[] }).items;
 const bySection = (s: MediaItem['section']) => items.filter((i) => i.section === s);
 
-const planetArt: Record<string, string> = {
-  'creator-planet': creatorTex,
-  'design-galaxy': designTex,
-  'photography-world': photographyTex,
-  'motion-moon': motionTex,
-  'future-lab': futureTex,
-  'connection-portal': amberTex,
+const vistas: Record<string, number> = {
+  'creator-planet': 5,
+  'design-galaxy': 4,
+  'photography-world': 9,
+  'motion-moon': 2,
+  'future-lab': 1,
+  'connection-portal': 1,
+  journal: 7,
 };
 
 export type Navigate = (route: string) => void;
-export interface PageProps { navigate: Navigate; theme: 'dark' | 'light'; onToggleTheme: () => void; }
+export interface PageProps {
+  navigate: Navigate;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
+}
 
 function PageShell({
   id,
@@ -74,13 +74,41 @@ function PageShell({
         { opacity: 1, y: 0, duration: 1, stagger: 0.12, ease: 'power3.out' },
       );
       gsap.fromTo(
-        '.page-planet',
+        '.vista',
         { scale: 0.82, opacity: 0 },
         { scale: 1, opacity: 1, duration: 1.6, ease: 'power3.out' },
       );
     }, rootRef);
     return () => ctx.revert();
   }, [id]);
+  useEffect(() => {
+    const el = rootRef.current!;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = gsap.context(() => {
+      gsap.to('.vista', {
+        yPercent: 12,
+        ease: 'none',
+        scrollTrigger: { trigger: '.page-hero', start: 'top top', end: 'bottom top', scrub: true },
+      });
+      const cards = el.querySelectorAll('.masonry-item,.motion-card,.journal-card,.lab-card,.page-section');
+      cards.forEach((card) =>
+        gsap.fromTo(
+          card,
+          { opacity: 0, y: 26, rotateX: 5, transformPerspective: 900 },
+          {
+            opacity: 1,
+            y: 0,
+            rotateX: 0,
+            duration: 0.65,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: { trigger: card, start: 'top 99%', once: true },
+          },
+        ),
+      );
+    }, el);
+    return () => ctx.revert();
+  }, [id, title]);
 
   return (
     <div ref={rootRef} className={`page-shell${id === 'design-galaxy' ? ' is-work-first' : ''}`}>
@@ -104,8 +132,13 @@ function PageShell({
               {d.index} {d.name}
             </button>
           ))}
-          <button type="button" onClick={onToggleTheme} aria-pressed={theme === 'light'}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} universe`} data-cursor="button">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-pressed={theme === 'light'}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} universe`}
+            data-cursor="button"
+          >
             {theme === 'dark' ? 'LIGHT ○' : '● DARK'}
           </button>
           <button
@@ -118,11 +151,19 @@ function PageShell({
             JOURNAL
           </button>
         </div>
+        <button className="page-switch" onClick={onToggleTheme}>
+          {theme === 'dark' ? 'LIGHT' : 'DARK'}
+        </button>
       </nav>
 
       <header className="page-hero">
+        <div
+          aria-hidden="true"
+          className="vista"
+          style={{ backgroundImage: 'url(/flight/' + theme + vistas[id] + '.webp)' }}
+        />
         <div>
-          <p className="eyebrow page-anim">{eyebrow}</p>
+          <p className="eyebrow page-anim">{dest ? dest.index + ' / CHETZ' : eyebrow}</p>
           <h1 className="font-display page-anim page-title">{title}</h1>
           <p className="page-anim mt-4 max-w-xl text-base font-light leading-relaxed text-[var(--ink-soft)]">
             {descriptor}
@@ -136,16 +177,6 @@ function PageShell({
             ← BACK TO THE UNIVERSE
           </button>
         </div>
-        {dest && (
-          <div
-            className="page-planet"
-            aria-hidden="true"
-            style={{
-              backgroundImage: `url(${planetArt[id]})`,
-              boxShadow: `0 0 90px ${dest.glow}55, inset -40px -30px 80px rgba(0,0,0,0.75)`,
-            }}
-          />
-        )}
       </header>
       <main className="page-body">{children}</main>
     </div>
@@ -157,7 +188,6 @@ function PageShell({
 const roles = [
   'Graphic Designer',
   'Social Media Creative',
-  'Social Media Manager',
   'Brand Creative',
   'Visual Storyteller',
   'Mobile Photographer',
@@ -191,11 +221,17 @@ export function CreatorPlanet({ navigate, theme, onToggleTheme }: PageProps) {
       <section className="recruiter-summary" aria-label="Roles, services and tools at a glance">
         <div className="rs-col">
           <p className="eyebrow">Roles</p>
-          <p className="rs-text">Graphic Designer · Social Media Creative &amp; Manager · Brand Creative · Visual Storyteller · Mobile Photographer · AI Creative Experimenter</p>
+          <p className="rs-text">
+            Graphic Designer · Social Media Creative · Brand Creative · Visual Storyteller · Mobile
+            Photographer · AI Creative Experimenter
+          </p>
         </div>
         <div className="rs-col">
           <p className="eyebrow">Services</p>
-          <p className="rs-text">Graphic design · Branding · Social media campaigns · Posters &amp; advertisements · Photography · Reels &amp; video creatives · AI-assisted visuals</p>
+          <p className="rs-text">
+            Graphic design · Branding · Social media campaigns · Posters &amp; advertisements · Photography ·
+            Reels &amp; video creatives · AI-assisted visuals
+          </p>
         </div>
         <div className="rs-col">
           <p className="eyebrow">Tools</p>
@@ -203,33 +239,51 @@ export function CreatorPlanet({ navigate, theme, onToggleTheme }: PageProps) {
         </div>
         <div className="rs-col rs-open">
           <p className="eyebrow">Open to</p>
-          <p className="rs-text">Agencies, brands, clients, recruiters &amp; collaborators — including international opportunities.</p>
+          <p className="rs-text">
+            Agencies, brands, clients, recruiters &amp; collaborators — including international opportunities.
+          </p>
           <div className="rs-actions">
-            <button type="button" className="fast-path-link" onClick={() => navigate('design-galaxy')} data-cursor="button">VIEW WORK ↓</button>
-            <button type="button" className="fast-path-link" onClick={() => navigate('connection-portal')} data-cursor="button">HIRE / CONTACT</button>
+            <button
+              type="button"
+              className="fast-path-link"
+              onClick={() => navigate('design-galaxy')}
+              data-cursor="button"
+            >
+              VIEW WORK ↓
+            </button>
+            <button
+              type="button"
+              className="fast-path-link"
+              onClick={() => navigate('connection-portal')}
+              data-cursor="button"
+            >
+              HIRE / CONTACT
+            </button>
           </div>
         </div>
       </section>
       <section className="page-section">
         <h2 className="font-editorial page-h2 italic">Designing attention, not just graphics.</h2>
         <p className="page-copy">
-          I love exploring visual ideas, experimenting with technology, learning new creative
-          techniques and turning ordinary concepts into visually interesting experiences. This
-          universe is how I organise that practice: every planet is a different side of my
-          creativity, and every project is an idea made visible.
+          I love exploring visual ideas, experimenting with technology, learning new creative techniques and
+          turning ordinary concepts into visually interesting experiences. This universe is how I organise
+          that practice: every planet is a different side of my creativity, and every project is an idea made
+          visible.
         </p>
         <p className="page-copy">
-          My philosophy is simple — <strong>CREATE. EXPLORE. CONNECT. EVOLVE.</strong> I want to
-          work with creative agencies, brands, clients, recruiters and collaborators, including
-          international opportunities, and to keep growing as a creator who can imagine an idea,
-          design it, communicate it, build it and bring it to life.
+          My philosophy is simple — <strong>CREATE. EXPLORE. EXPERIMENT. EVOLVE.</strong> I want to work with
+          creative agencies, brands, clients, recruiters and collaborators, including international
+          opportunities, and to keep growing as a creator who can imagine an idea, design it, communicate it,
+          build it and bring it to life.
         </p>
       </section>
       <section className="page-section">
         <p className="eyebrow">Professional identity</p>
         <div className="chip-row">
           {roles.map((r) => (
-            <span key={r} className="chip">{r}</span>
+            <span key={r} className="chip">
+              {r}
+            </span>
           ))}
         </div>
       </section>
@@ -237,7 +291,9 @@ export function CreatorPlanet({ navigate, theme, onToggleTheme }: PageProps) {
         <p className="eyebrow">Services</p>
         <div className="chip-row">
           {services.map((s) => (
-            <span key={s} className="chip">{s}</span>
+            <span key={s} className="chip">
+              {s}
+            </span>
           ))}
         </div>
       </section>
@@ -245,11 +301,21 @@ export function CreatorPlanet({ navigate, theme, onToggleTheme }: PageProps) {
         <p className="eyebrow">Creative tools</p>
         <div className="chip-row">
           {tools.map((t) => (
-            <span key={t} className="chip">{t}</span>
+            <span key={t} className="chip">
+              {t}
+            </span>
           ))}
         </div>
-        <button type="button" className="pill-cta mt-12" onClick={() => navigate('connection-portal')} data-cursor="button">
-          CONNECT WITH ME <span className="cta-arrow" aria-hidden="true">→</span>
+        <button
+          type="button"
+          className="pill-cta mt-12"
+          onClick={() => navigate('connection-portal')}
+          data-cursor="button"
+        >
+          CONNECT WITH ME{' '}
+          <span className="cta-arrow" aria-hidden="true">
+            →
+          </span>
         </button>
       </section>
     </PageShell>
@@ -286,8 +352,13 @@ function Lightbox({
         if (!focusables.length) return;
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -300,31 +371,77 @@ function Lightbox({
   const touchRef = useRef<{ x: number; y: number } | null>(null);
   if (!item) return null;
   return createPortal(
-    <div ref={dialogRef} className="lightbox" role="dialog" aria-modal="true" aria-label={`${item.title} — fullscreen view`} onClick={onClose}
-      onTouchStart={(e) => { const t = e.touches[0]; if (t) touchRef.current = { x: t.clientX, y: t.clientY }; }}
+    <div
+      ref={dialogRef}
+      className="lightbox"
+      data-lenis-prevent=""
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${item.title} — fullscreen view`}
+      onClick={onClose}
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        if (t) touchRef.current = { x: t.clientX, y: t.clientY };
+      }}
       onTouchEnd={(e) => {
-        const start = touchRef.current; touchRef.current = null;
+        const start = touchRef.current;
+        touchRef.current = null;
         if (!start) return;
-        const t = e.changedTouches[0]; if (!t) return;
-        const dx = t.clientX - start.x; const dy = t.clientY - start.y;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
         if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) onStep(dx < 0 ? 1 : -1);
         else if (dy > 90 && Math.abs(dy) > Math.abs(dx) * 1.4) onClose();
-      }}>
-      <button ref={closeRef} type="button" className="lightbox-close" onClick={onClose} aria-label="Close fullscreen view" data-cursor="button">
+      }}
+    >
+      <button
+        ref={closeRef}
+        type="button"
+        className="lightbox-close"
+        onClick={onClose}
+        aria-label="Close fullscreen view"
+        data-cursor="button"
+      >
         ✕
       </button>
-      <button type="button" className="lightbox-nav prev" aria-label="Previous image" data-cursor="button"
-        onClick={(e) => { e.stopPropagation(); onStep(-1); }}>←</button>
+      <button
+        type="button"
+        className="lightbox-nav prev"
+        aria-label="Previous image"
+        data-cursor="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onStep(-1);
+        }}
+      >
+        ←
+      </button>
       <figure onClick={(e) => e.stopPropagation()}>
         <img src={item.large ?? item.thumb} alt={item.story ? `${item.title} — ${item.story}` : item.title} />
         <figcaption>
-          <span className="lightbox-title">{item.title}{item.category ? ` · ${item.category}` : ''} · {index + 1} / {list.length}</span>
+          <span className="lightbox-title">
+            {item.title}
+            {item.category ? ` · ${item.category}` : ''} · {index + 1} / {list.length}
+          </span>
           {item.story ? <span className="lightbox-story">{item.story}</span> : null}
-          <span className="lightbox-swipe-hint" aria-hidden="true">Swipe to explore · swipe down to close</span>
+          <span className="lightbox-swipe-hint" aria-hidden="true">
+            Swipe to explore · swipe down to close
+          </span>
         </figcaption>
       </figure>
-      <button type="button" className="lightbox-nav next" aria-label="Next image" data-cursor="button"
-        onClick={(e) => { e.stopPropagation(); onStep(1); }}>→</button>
+      <button
+        type="button"
+        className="lightbox-nav next"
+        aria-label="Next image"
+        data-cursor="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onStep(1);
+        }}
+      >
+        →
+      </button>
     </div>,
     document.body,
   );
@@ -333,6 +450,7 @@ function Lightbox({
 function Gallery({ section, label }: { section: 'design' | 'photography'; label: string }) {
   const list = useMemo(() => bySection(section), [section]);
   const [open, setOpen] = useState<number | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   const step = useCallback(
     (dir: 1 | -1) => setOpen((cur) => (cur === null ? cur : (cur + dir + list.length) % list.length)),
     [list.length],
@@ -355,17 +473,19 @@ function Gallery({ section, label }: { section: 'design' | 'photography'; label:
             <img
               src={item.thumb}
               alt={item.story ? `${item.title} — ${item.story}` : item.title}
-              loading={i < 4 ? 'eager' : 'lazy'} decoding="async"
+              loading={i < 4 ? 'eager' : 'lazy'}
+              decoding="async"
               width={item.width}
               height={item.height}
             />
-            <span className="masonry-caption">{item.title}{item.category ? <span className="masonry-cat">{item.category}</span> : null}</span>
+            <span className="masonry-caption">
+              {item.title}
+              {item.category ? <span className="masonry-cat">{item.category}</span> : null}
+            </span>
           </button>
         ))}
       </div>
-      {open !== null && (
-        <Lightbox list={list} index={open} onClose={() => setOpen(null)} onStep={step} />
-      )}
+      {open !== null && <Lightbox list={list} index={open} onClose={close} onStep={step} />}
     </>
   );
 }
@@ -409,12 +529,27 @@ function MotionCard({ item }: { item: MediaItem }) {
   return (
     <article className="motion-card">
       {playing ? (
-        <video src={item.video} poster={item.poster} controls autoPlay playsInline preload="metadata" aria-label={item.title} />
+        <video
+          src={item.video}
+          poster={item.poster}
+          controls
+          autoPlay
+          playsInline
+          preload="metadata"
+          aria-label={item.title}
+        />
       ) : (
-        <button type="button" className="motion-poster" onClick={() => setPlaying(true)}
-          aria-label={`Play ${item.title}`} data-cursor="button">
+        <button
+          type="button"
+          className="motion-poster"
+          onClick={() => setPlaying(true)}
+          aria-label={`Play ${item.title}`}
+          data-cursor="button"
+        >
           <img src={item.poster} alt="" loading="lazy" decoding="async" />
-          <span className="motion-play" aria-hidden="true">▶</span>
+          <span className="motion-play" aria-hidden="true">
+            ▶
+          </span>
         </button>
       )}
       <p className="motion-title">
@@ -490,12 +625,16 @@ export function FutureLab({ navigate, theme, onToggleTheme }: PageProps) {
         {repos.map((repo) => (
           <article key={repo.name} className="lab-card">
             <div className="lab-browser" aria-hidden="true">
-              <span /><span /><span />
+              <span />
+              <span />
+              <span />
               <p>github.com/chetzzk07-creator/{repo.name}</p>
             </div>
             <p className="eyebrow mt-6">{repo.tag}</p>
             <h2 className="font-display mt-3 text-xl font-light tracking-[0.14em]">{repo.name}</h2>
-            <p className="mt-3 text-sm font-light leading-relaxed text-[var(--ink-soft)]">{repo.description}</p>
+            <p className="mt-3 text-sm font-light leading-relaxed text-[var(--ink-soft)]">
+              {repo.description}
+            </p>
             <a className="lab-link" href={repo.url} target="_blank" rel="noreferrer" data-cursor="button">
               OPEN REPOSITORY →
             </a>
@@ -504,7 +643,12 @@ export function FutureLab({ navigate, theme, onToggleTheme }: PageProps) {
       </div>
       <p className="page-copy mt-12">
         More experiments are always in orbit. Follow the building in public on{' '}
-        <a className="footer-link" href="https://github.com/chetzzk07-creator" target="_blank" rel="noreferrer">
+        <a
+          className="footer-link"
+          href="https://github.com/chetzzk07-creator"
+          target="_blank"
+          rel="noreferrer"
+        >
           GitHub — chetzzk07-creator
         </a>
         .
@@ -514,18 +658,6 @@ export function FutureLab({ navigate, theme, onToggleTheme }: PageProps) {
 }
 
 /* ---------------- Journal ---------------- */
-
-const coverArt: Record<string, string> = { amber: amberTex, violet: designTex, blue: photographyTex };
-
-function JournalCover({ entry, large }: { entry: JournalEntry; large?: boolean }) {
-  return (
-    <div className={`journal-cover${large ? ' is-large' : ''}`} aria-hidden="true">
-      <img src={coverArt[entry.accent]} alt="" />
-      <span className="journal-cover-shade" />
-      <span className="journal-cover-entry">ENTRY {entry.number}</span>
-    </div>
-  );
-}
 
 export function JournalIndex({ navigate, theme, onToggleTheme }: PageProps) {
   return (
@@ -542,10 +674,17 @@ export function JournalIndex({ navigate, theme, onToggleTheme }: PageProps) {
         {journalEntries.map((entry) => (
           <article key={entry.slug} className="journal-card">
             <JournalCover entry={entry} />
-            <p className="eyebrow mt-6">Entry {entry.number} · {entry.readingTime}</p>
+            <p className="eyebrow mt-6">
+              Entry {entry.number} · {entry.readingTime}
+            </p>
             <h2 className="font-editorial mt-3 text-2xl italic">{entry.title}</h2>
             <p className="mt-3 text-sm font-light leading-relaxed text-[var(--ink-soft)]">{entry.subtitle}</p>
-            <button type="button" className="lab-link" onClick={() => navigate(`journal/${entry.slug}`)} data-cursor="button">
+            <button
+              type="button"
+              className="lab-link"
+              onClick={() => navigate(`journal/${entry.slug}`)}
+              data-cursor="button"
+            >
               READ STORY →
             </button>
           </article>
@@ -570,7 +709,9 @@ export function JournalArticle({ slug, navigate, theme, onToggleTheme }: { slug:
       <JournalCover entry={entry} large />
       <article className="article-body">
         {entry.intro.map((p, i) => (
-          <p key={i} className={i === 0 ? 'article-lede' : undefined}>{p}</p>
+          <p key={i} className={i === 0 ? 'article-lede' : undefined}>
+            {p}
+          </p>
         ))}
         {entry.sections.map((section) => (
           <section key={section.heading}>
@@ -581,13 +722,19 @@ export function JournalArticle({ slug, navigate, theme, onToggleTheme }: { slug:
           </section>
         ))}
         <p className="article-closing">{entry.closing}</p>
-        <p className="eyebrow mt-14">Create. Explore. Connect. Evolve.</p>
+        <p className="eyebrow mt-14">Create. Explore. Experiment. Evolve.</p>
         <div className="mt-8 flex flex-wrap gap-4">
           <button type="button" className="pill-cta" onClick={() => navigate('journal')} data-cursor="button">
-            ALL STORIES <span className="cta-arrow" aria-hidden="true">→</span>
+            ALL STORIES{' '}
+            <span className="cta-arrow" aria-hidden="true">
+              →
+            </span>
           </button>
           <button type="button" className="pill-cta" onClick={() => navigate('')} data-cursor="button">
-            BACK TO THE UNIVERSE <span className="cta-arrow" aria-hidden="true">→</span>
+            BACK TO THE UNIVERSE{' '}
+            <span className="cta-arrow" aria-hidden="true">
+              →
+            </span>
           </button>
         </div>
       </article>
@@ -625,7 +772,7 @@ export function ConnectionPortal({ navigate, theme, onToggleTheme }: PageProps) 
         ))}
       </ul>
       <p className="page-copy mt-12">
-        Designing attention, not just graphics. Create. Explore. Connect. Evolve.
+        Designing attention, not just graphics. Create. Explore. Experiment. Evolve.
       </p>
     </PageShell>
   );

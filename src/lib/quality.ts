@@ -25,9 +25,39 @@ export interface QualitySettings {
 }
 
 export const QUALITY: Record<QualityTier, QualitySettings> = {
-  high: { tier: 'high', dpr: 1.5, heroStars: 2600, nebulaParticles: 2400, ambienceStars: 430, scrollStars: 240, introStars: 1800, segmentScale: 1, pinLength: 1.15 },
-  medium: { tier: 'medium', dpr: 1.1, heroStars: 1200, nebulaParticles: 650, ambienceStars: 220, scrollStars: 130, introStars: 900, segmentScale: 0.5, pinLength: 0.65 },
-  low: { tier: 'low', dpr: 1, heroStars: 0, nebulaParticles: 0, ambienceStars: 140, scrollStars: 80, introStars: 450, segmentScale: 0.35, pinLength: 0.5 },
+  high: {
+    tier: 'high',
+    dpr: 1.5,
+    heroStars: 2600,
+    nebulaParticles: 2400,
+    ambienceStars: 430,
+    scrollStars: 240,
+    introStars: 1800,
+    segmentScale: 1,
+    pinLength: 1.15,
+  },
+  medium: {
+    tier: 'medium',
+    dpr: 1.1,
+    heroStars: 1200,
+    nebulaParticles: 650,
+    ambienceStars: 220,
+    scrollStars: 130,
+    introStars: 900,
+    segmentScale: 0.5,
+    pinLength: 0.65,
+  },
+  low: {
+    tier: 'low',
+    dpr: 1,
+    heroStars: 0,
+    nebulaParticles: 0,
+    ambienceStars: 140,
+    scrollStars: 80,
+    introStars: 450,
+    segmentScale: 0.35,
+    pinLength: 0.5,
+  },
 };
 
 function rendererName(): string {
@@ -51,9 +81,14 @@ export function detectTier(): QualityTier {
   try {
     const saved = sessionStorage.getItem('chetz-quality');
     if (saved === 'medium' || saved === 'low') return saved;
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 
-  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
+  const nav = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const width = Math.min(window.innerWidth, window.screen?.width ?? window.innerWidth);
   const mobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -64,10 +99,15 @@ export function detectTier(): QualityTier {
   // High is reserved for clearly strong devices.
   let score = 0;
   const cores = navigator.hardwareConcurrency ?? 4;
-  if (cores >= 8) score += 2; else if (cores >= 6) score += 1; else if (cores <= 4) score -= 2;
+  if (cores >= 8) score += 2;
+  else if (cores >= 6) score += 1;
+  else if (cores <= 4) score -= 2;
   const mem = nav.deviceMemory;
   if (mem !== undefined) {
-    if (mem >= 8) score += 2; else if (mem >= 6) score += 1; else if (mem <= 3) score -= 3; else if (mem <= 4) score -= 1;
+    if (mem >= 8) score += 2;
+    else if (mem >= 6) score += 1;
+    else if (mem <= 3) score -= 3;
+    else if (mem <= 4) score -= 1;
   }
   if (nav.connection?.saveData) score -= 3;
   const et = nav.connection?.effectiveType;
@@ -103,7 +143,9 @@ export function useQuality(reducedMotion: boolean): QualitySettings {
     let raf = 0;
     let frames = 0;
     let start = performance.now();
-    let slowWindows = 0;
+    let slowWindows = 0,
+      fastWindows = 0;
+    let upgraded = false;
     let stopped = false;
     const tick = (now: number) => {
       if (stopped) return;
@@ -113,30 +155,61 @@ export function useQuality(reducedMotion: boolean): QualitySettings {
         const fps = (frames / elapsed) * 1000;
         frames = 0;
         start = now;
-        if (!document.hidden && fps >= 55 && tierRef.current === 'medium' && window.innerWidth < 900) {
+        if (
+          !document.hidden &&
+          !upgraded &&
+          fps >= 55 &&
+          tierRef.current === 'medium' &&
+          window.innerWidth < 900 &&
+          window.scrollY < 100
+        ) {
+          slowWindows = 0;
           // Proven headroom on a phone: allow one upgrade to high.
-          if (++slowWindows >= 3) { slowWindows = 0; setTier('high'); }
+          if (++fastWindows >= 3) {
+            fastWindows = 0;
+            upgraded = true;
+            setTier('high');
+          }
         } else if (!document.hidden && fps < 27) {
+          fastWindows = 0;
           slowWindows++;
           if (slowWindows >= 2) {
             slowWindows = 0;
             const idx = ORDER.indexOf(tierRef.current);
             if (idx < ORDER.length - 1) {
               const next = ORDER[idx + 1];
-              try { sessionStorage.setItem('chetz-quality', next); } catch { /* ignore */ }
+              try {
+                sessionStorage.setItem('chetz-quality', next);
+              } catch {
+                /* ignore */
+              }
               setTier(next);
-              if (next === 'low') { stopped = true; return; }
-            } else { stopped = true; return; }
+              if (next === 'low') {
+                stopped = true;
+                return;
+              }
+            } else {
+              stopped = true;
+              return;
+            }
           }
         } else {
           slowWindows = 0;
+          fastWindows = 0;
         }
       }
       raf = requestAnimationFrame(tick);
     };
     // Let the intro/first paint settle before judging.
-    const delay = window.setTimeout(() => { start = performance.now(); raf = requestAnimationFrame(tick); }, 1200);
-    return () => { stopped = true; window.clearTimeout(delay); cancelAnimationFrame(raf); };
+    const delay = window.setTimeout(() => {
+      start = performance.now();
+      raf = requestAnimationFrame(tick);
+    }, 1200);
+    return () => {
+      stopped = true;
+      window.clearTimeout(delay);
+      cancelAnimationFrame(raf);
+    };
   }, [reducedMotion]);
 
   return QUALITY[tier];

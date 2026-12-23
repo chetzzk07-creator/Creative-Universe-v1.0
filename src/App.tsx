@@ -1,24 +1,43 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Component,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import Hero from './components/Hero';
-const Intro = lazy(() => import('./components/Intro'));
+import Intro from './components/Intro';
 import { useQuality } from './lib/quality';
 const Cursor = lazy(() => import('./components/Cursor'));
 import ScrollCosmos, { OrbitalProgress } from './components/ScrollCosmos';
 import MobileNav from './components/MobileNav';
 import { PlanetBackground, SoundToggle, SpaceTransition } from './components/Ambience';
-const DestinationsIndex = lazy(() => import('./components/Sections').then((m) => ({ default: m.DestinationsIndex })));
+const DestinationsIndex = lazy(() =>
+  import('./components/Sections').then((m) => ({ default: m.DestinationsIndex })),
+);
+const FeaturedWork = lazy(() => import('./components/Sections').then((m) => ({ default: m.FeaturedWork })));
 const Footer = lazy(() => import('./components/Sections').then((m) => ({ default: m.Footer })));
 const Interlude = lazy(() => import('./components/Sections').then((m) => ({ default: m.Interlude })));
-const JournalPreview = lazy(() => import('./components/Sections').then((m) => ({ default: m.JournalPreview })));
+const JournalPreview = lazy(() =>
+  import('./components/Sections').then((m) => ({ default: m.JournalPreview })),
+);
 const CreatorPlanet = lazy(() => import('./components/Pages').then((m) => ({ default: m.CreatorPlanet })));
 const DesignGalaxy = lazy(() => import('./components/Pages').then((m) => ({ default: m.DesignGalaxy })));
-const PhotographyWorld = lazy(() => import('./components/Pages').then((m) => ({ default: m.PhotographyWorld })));
+const PhotographyWorld = lazy(() =>
+  import('./components/Pages').then((m) => ({ default: m.PhotographyWorld })),
+);
 const MotionMoon = lazy(() => import('./components/Pages').then((m) => ({ default: m.MotionMoon })));
 const FutureLab = lazy(() => import('./components/Pages').then((m) => ({ default: m.FutureLab })));
-const ConnectionPortal = lazy(() => import('./components/Pages').then((m) => ({ default: m.ConnectionPortal })));
+const ConnectionPortal = lazy(() =>
+  import('./components/Pages').then((m) => ({ default: m.ConnectionPortal })),
+);
 const JournalIndex = lazy(() => import('./components/Pages').then((m) => ({ default: m.JournalIndex })));
 const JournalArticle = lazy(() => import('./components/Pages').then((m) => ({ default: m.JournalArticle })));
 import type { Destination } from './data/destinations';
@@ -35,12 +54,27 @@ function initialTheme(): Theme {
 
 class HeroBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch() { /* drei Html label unmount glitch must never blank the site */ }
-  render() { return this.state.failed ? null : this.props.children; }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    /* drei Html label unmount glitch must never blank the site */
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
-const KNOWN_ROUTES = ['', 'creator-planet', 'design-galaxy', 'photography-world', 'motion-moon', 'future-lab', 'connection-portal', 'journal'];
+const KNOWN_ROUTES = [
+  '',
+  'creator-planet',
+  'design-galaxy',
+  'photography-world',
+  'motion-moon',
+  'future-lab',
+  'connection-portal',
+  'journal',
+];
 function routeFromHash(): string {
   const hash = window.location.hash.replace(/^#\/?/, '');
   return hash === 'home' || hash === 'destinations' ? '' : hash;
@@ -53,15 +87,26 @@ export default function App() {
     return KNOWN_ROUTES.includes(r) || r.startsWith('journal/') ? r : '';
   });
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [entered, setEntered] = useState(() => typeof window !== 'undefined' && routeFromHash() !== '');
-  const [introDone, setIntroDone] = useState(false);
-  const [selected, setSelected] = useState<Destination | null>(null);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [reducedMotion] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
+  const [introDone, setIntroDone] = useState(() => {
+    if (route || reducedMotion) return true;
+    try {
+      return localStorage.getItem('chetz-intro-seen') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const finishIntro = useCallback(() => {
+    try {
+      localStorage.setItem('chetz-intro-seen', '1');
+    } catch {}
+    setIntroDone(true);
+  }, []);
+  useEffect(() => {
+    if (route) finishIntro();
+  }, [route, finishIntro]);
   const lenisRef = useRef<Lenis | null>(null);
   const quality = useQuality(reducedMotion);
 
@@ -80,9 +125,14 @@ export default function App() {
 
   // Lenis smooth scrolling, synced with GSAP ScrollTrigger.
   useEffect(() => {
-    if (reducedMotion) return;
-    // Low tier: native touch scroll (no syncTouch fighting the compositor).
-    const lenis = new Lenis({ lerp: quality.tier === 'high' ? 0.085 : 0.12, smoothWheel: true, wheelMultiplier: 0.92, syncTouch: quality.tier !== 'low', syncTouchLerp: quality.tier === 'high' ? 0.075 : 0.11, touchMultiplier: 1.15 });
+    if (reducedMotion || !introDone || navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches) return;
+    // Touch devices use native scrolling.
+    const lenis = new Lenis({
+      lerp: quality.tier === 'high' ? 0.085 : 0.12,
+      smoothWheel: true,
+      wheelMultiplier: 0.92,
+      syncTouch: false,
+    });
     lenisRef.current = lenis;
     lenis.on('scroll', ScrollTrigger.update);
     const raf = (time: number) => lenis.raf(time * 1000);
@@ -93,30 +143,45 @@ export default function App() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [reducedMotion, quality.tier]);
+  }, [reducedMotion, quality.tier, introDone]);
 
   // Scroll-triggered editorial reveals below the hero.
   useLayoutEffect(() => {
-    if (reducedMotion) return;
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
-        // Cosmic reveal: rise + de-blur + clip sweep, like emerging from nebula.
-        gsap.fromTo(
-          el,
-          { opacity: 0, y: quality.tier === 'high' ? 72 : 36, scale: quality.tier === 'high' ? 0.975 : 1 },
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            duration: quality.tier === 'high' ? 1.15 : 0.8,
-            ease: 'power3.out',
-            scrollTrigger: { trigger: el, start: 'top 90%' },
-          },
+    if (reducedMotion || route) return;
+    const animations: gsap.core.Tween[] = [];
+    const seen = new WeakSet<Element>();
+    const scan = () => {
+      document.querySelectorAll<HTMLElement>('.reveal').forEach((el) => {
+        if (seen.has(el)) return;
+        seen.add(el);
+        animations.push(
+          gsap.fromTo(
+            el,
+            { opacity: 0, y: 32 },
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.78,
+              ease: 'power3.out',
+              scrollTrigger: { trigger: el, start: 'top 96%', once: true },
+            },
+          ),
         );
       });
-    });
-    return () => ctx.revert();
-  }, [reducedMotion, route, quality.tier]);
+      ScrollTrigger.refresh();
+    };
+    const observer = new MutationObserver(scan);
+    const main = document.querySelector('main');
+    if (main) observer.observe(main, { childList: true, subtree: true });
+    scan();
+    return () => {
+      observer.disconnect();
+      animations.forEach((a) => {
+        a.scrollTrigger?.kill();
+        a.revert();
+      });
+    };
+  }, [reducedMotion, route]);
 
   const scrollTo = useCallback(
     (target: string) => {
@@ -131,27 +196,26 @@ export default function App() {
     [reducedMotion],
   );
 
-  const handleSelect = useCallback((d: Destination) => {
-    setSelected((prev) => (prev?.id === d.id ? null : d));
-  }, []);
+  const navigate = useCallback(
+    (next: string) => {
+      const target = next ? `#/${next}` : '#/';
+      const go = () => {
+        if (window.location.hash === target || (!next && !route)) {
+          setRoute(next);
+          lenisRef.current?.scrollTo(0, { immediate: true });
+          window.scrollTo({ top: 0 });
+        } else {
+          window.location.hash = target;
+        }
+      };
+      if (next && !route) {
+        ScrollTrigger.getAll().forEach((t) => t.kill(true));
 
-  const navigate = useCallback((next: string) => {
-    const target = next ? `#/${next}` : '#/';
-    const go = () => {
-      if (window.location.hash === target) {
-        setRoute(next);
-        window.scrollTo({ top: 0 });
-      } else {
-        window.location.hash = target;
-      }
-      if (!next) setEntered(true);
-    };
-    if (next && !route) {
-      ScrollTrigger.getAll().forEach((t) => t.kill(true));
-      setEntered(false);
-      window.setTimeout(go, 90);
-    } else go();
-  }, [route]);
+        window.setTimeout(go, 90);
+      } else go();
+    },
+    [route],
+  );
 
   // Per-route document title + move focus to the page heading.
   useEffect(() => {
@@ -171,7 +235,10 @@ export default function App() {
     if (route) {
       const t = window.setTimeout(() => {
         const h1 = document.querySelector<HTMLElement>('.page-title');
-        if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+        if (h1) {
+          h1.tabIndex = -1;
+          h1.focus({ preventScroll: true });
+        }
       }, 350);
       return () => window.clearTimeout(t);
     }
@@ -194,21 +261,29 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  const handleChooseFromIndex = useCallback(
-    (d: Destination) => navigate(d.id),
-    [navigate],
-  );
+  const handleChooseFromIndex = useCallback((d: Destination) => navigate(d.id), [navigate]);
 
-  const pageProps = { navigate, theme, onToggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) };
+  const pageProps = {
+    navigate,
+    theme,
+    onToggleTheme: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')),
+  };
   const page = (() => {
     switch (route) {
-      case 'creator-planet': return <CreatorPlanet {...pageProps} />;
-      case 'design-galaxy': return <DesignGalaxy {...pageProps} />;
-      case 'photography-world': return <PhotographyWorld {...pageProps} />;
-      case 'motion-moon': return <MotionMoon {...pageProps} />;
-      case 'future-lab': return <FutureLab {...pageProps} />;
-      case 'connection-portal': return <ConnectionPortal {...pageProps} />;
-      case 'journal': return <JournalIndex {...pageProps} />;
+      case 'creator-planet':
+        return <CreatorPlanet {...pageProps} />;
+      case 'design-galaxy':
+        return <DesignGalaxy {...pageProps} />;
+      case 'photography-world':
+        return <PhotographyWorld {...pageProps} />;
+      case 'motion-moon':
+        return <MotionMoon {...pageProps} />;
+      case 'future-lab':
+        return <FutureLab {...pageProps} />;
+      case 'connection-portal':
+        return <ConnectionPortal {...pageProps} />;
+      case 'journal':
+        return <JournalIndex {...pageProps} />;
       default:
         if (route.startsWith('journal/')) {
           return <JournalArticle slug={route.slice('journal/'.length)} {...pageProps} />;
@@ -219,48 +294,65 @@ export default function App() {
 
   return (
     <div>
-      {!page && !introDone && (
-        <Suspense fallback={<div className="intro-root" aria-hidden="true" style={{ background: '#020308' }} />}>
-          <Intro theme={theme} reducedMotion={reducedMotion} quality={quality} onDone={() => { setEntered(true); setIntroDone(true); }} onFastPath={(r) => { setEntered(true); setIntroDone(true); navigate(r); }} />
-        </Suspense>
-      )}
-      <Suspense fallback={null}><Cursor theme={theme} /></Suspense>
-      <div className="film-grain" aria-hidden="true" />
+      {!page && !introDone && <Intro theme={theme} onDone={finishIntro} />}
+      <Suspense fallback={null}>
+        <Cursor theme={theme} />
+      </Suspense>
       {!page && <ScrollCosmos theme={theme} reducedMotion={reducedMotion} quality={quality} />}
-      {page && <PlanetBackground route={route} theme={theme} reducedMotion={reducedMotion} quality={quality} />}
+      {page && (
+        <PlanetBackground route={route} theme={theme} reducedMotion={reducedMotion} quality={quality} />
+      )}
       <OrbitalProgress />
-      <SoundToggle route={route} />
+      {introDone && <SoundToggle route={route} />}
       {(introDone || page) && <MobileNav route={route} navigate={navigate} />}
       <SpaceTransition route={route} reducedMotion={reducedMotion} quality={quality} />
       {page ? (
         <div className="content-layer page-layer">
           <Suspense fallback={null}>{page}</Suspense>
-          <Suspense fallback={null}><Footer compact={route === 'connection-portal'} /></Suspense>
+          <Suspense fallback={null}>
+            <Footer compact={route === 'connection-portal'} />
+          </Suspense>
         </div>
       ) : (
         <>
-          <HeroBoundary><Hero
-            theme={theme}
-            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            entered={entered}
-            quality={quality}
-            reducedMotion={reducedMotion}
-            selected={selected}
-            hoveredId={hoveredId}
-            onSelect={handleSelect}
-            onHover={setHoveredId}
-            onBeginJourney={() => scrollTo('#destinations')}
-            onViewInIndex={(d) => scrollTo(`#index-${d.id}`)}
-            onEnter={(d) => navigate(d.id)}
-            onFastPath={(r) => navigate(r)}
-          /></HeroBoundary>
-          <main className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
-            <Suspense fallback={null}><Interlude /></Suspense>
-            <Suspense fallback={null}><DestinationsIndex selectedId={selected?.id ?? null} onChoose={handleChooseFromIndex} /></Suspense>
-            <Suspense fallback={null}><JournalPreview onRead={(slug) => navigate(`journal/${slug}`)} /></Suspense>
+          <HeroBoundary>
+            <Hero
+              theme={theme}
+              onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              entered={introDone}
+              quality={quality}
+              reducedMotion={reducedMotion}
+              onEnter={(d) => navigate(d.id)}
+              onFastPath={(r) => navigate(r)}
+              onViewWork={() => scrollTo('#featured-work')}
+            />
+          </HeroBoundary>
+          <main
+            inert={!introDone}
+            className="content-layer"
+            style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}
+          >
+            <Suspense fallback={null}>
+              <FeaturedWork onChoose={handleChooseFromIndex} />
+            </Suspense>
+            <Suspense fallback={null}>
+              <Interlude />
+            </Suspense>
+            <Suspense fallback={null}>
+              <DestinationsIndex selectedId={null} onChoose={handleChooseFromIndex} />
+            </Suspense>
+            <Suspense fallback={null}>
+              <JournalPreview onRead={(slug) => navigate(`journal/${slug}`)} />
+            </Suspense>
           </main>
-          <div className="content-layer" style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}>
-            <Suspense fallback={null}><Footer /></Suspense>
+          <div
+            inert={!introDone}
+            className="content-layer"
+            style={{ background: 'var(--section-bg)', transition: 'background 0.9s ease' }}
+          >
+            <Suspense fallback={null}>
+              <Footer />
+            </Suspense>
           </div>
         </>
       )}

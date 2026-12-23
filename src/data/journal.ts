@@ -63,7 +63,7 @@ export const journalEntries: JournalEntry[] = [
         heading: "The process deserves attention",
         paragraphs: [
           "I believe the process deserves as much attention as the final result. The polished visual is only the surface. Underneath it are discarded drafts, changed directions, technical limits, and moments of doubt. Documenting that layer keeps me honest about how creative work actually happens. It also reminds me that growth is rarely a straight line from idea to outcome.",
-          "This is the heart of my philosophy: CREATE. EXPLORE. CONNECT. EVOLVE. Create gives curiosity a form. Explore keeps the form from becoming a cage. Connect asks whether the work reaches another person. Evolve accepts that the next version of me will see the same work differently. The mindset is not a mood. It is a way of working, again and again.",
+          "This is the heart of my philosophy: CREATE. EXPLORE. EXPERIMENT. EVOLVE. Create gives curiosity a form. Explore keeps the form from becoming a cage. Connect asks whether the work reaches another person. Evolve accepts that the next version of me will see the same work differently. The mindset is not a mood. It is a way of working, again and again.",
         ],
       },
     ],
@@ -162,7 +162,7 @@ export const journalEntries: JournalEntry[] = [
         heading: "Evolving means revising identity",
         paragraphs: [
           "As my skills evolve, my identity as a creator evolves with them. The work I admire changes. The standards I hold myself to change. Even my visual language shifts as I understand more about typography, colour, storytelling, and technology. I try not to treat that shift as inconsistency. It is evidence that the practice is alive and responding to what I am learning.",
-          "At the same time, evolution needs roots. My philosophy, CREATE. EXPLORE. CONNECT. EVOLVE., keeps the changes connected to a purpose. Create something real. Explore beyond the familiar. Connect with people honestly. Evolve without erasing where the work began. That rhythm helps me welcome new tools without chasing every new thing simply because it is new.",
+          "At the same time, evolution needs roots. My philosophy, CREATE. EXPLORE. EXPERIMENT. EVOLVE., keeps the changes connected to a purpose. Create something real. Explore beyond the familiar. Connect with people honestly. Evolve without erasing where the work began. That rhythm helps me welcome new tools without chasing every new thing simply because it is new.",
         ],
       },
       {

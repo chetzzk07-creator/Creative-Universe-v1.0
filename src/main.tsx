@@ -18,3 +18,5 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+import '@fontsource/caveat/latin-400.css';
+import './flight.css';

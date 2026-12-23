@@ -1,9 +1,11 @@
+> Start with [MUSE-REVIEW.md](MUSE-REVIEW.md) for the current build and media workflow. The notes below describe the earlier version.
+
 # CHETZ CREATIVE UNIVERSE
 
 An immersive, cinematic, interactive creative portfolio by
 **Chetana Kamble (Chetz)** — multidisciplinary creative professional.
 
-> **CREATE. EXPLORE. CONNECT. EVOLVE.**
+> **CREATE. EXPLORE. EXPERIMENT. EVOLVE.**
 > Designing attention, not just graphics.
 
 The design authority is Chetz's reference board: a dark cosmic universe with

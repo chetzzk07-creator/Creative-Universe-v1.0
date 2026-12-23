@@ -5,7 +5,7 @@ import type { Theme } from './UniverseCanvas';
  * Reticle cursor — matched to the ysuriadesign.co reference mechanics:
  *  - tiny ~4px solid dot at the pointer
  *  - clean thin 1px ring (~32px), no ticks, no labels, no trail,
- *    no click ripple/burst
+ *    a single expanding ring on press
  *  - ring follows with slight smoothing/lag (lerp 0.18)
  *  - ring expands noticeably and centres/snaps on interactive
  *    elements on hover (larger still over the 3D canvas / cards)
@@ -24,17 +24,21 @@ export default function Cursor({ theme: _theme }: { theme: Theme }) {
     const ring = ringRef.current;
     if (!dot || !ring) return;
 
-    const fine = window.matchMedia('(pointer: fine)').matches
-      || window.matchMedia('(hover: hover)').matches
-      || (!window.matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints === 0);
+    const fine =
+      window.matchMedia('(pointer: fine)').matches ||
+      window.matchMedia('(hover: hover)').matches ||
+      (!window.matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints === 0);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const active = fine && !reduced;
     if (!active) return;
     document.documentElement.classList.add('has-cosmic-cursor');
 
-    let x = -100, y = -100;       // pointer
-    let rx = -100, ry = -100;     // ring (lagged)
-    let tx = -100, ty = -100;     // ring target (may snap to element centre)
+    let x = -100,
+      y = -100; // pointer
+    let rx = -100,
+      ry = -100; // ring (lagged)
+    let tx = -100,
+      ty = -100; // ring target (may snap to element centre)
     let visible = false;
     let state: CursorState = 'default';
     let raf = 0;
@@ -46,10 +50,15 @@ export default function Cursor({ theme: _theme }: { theme: Theme }) {
     };
 
     const onMove = (e: MouseEvent) => {
-      x = e.clientX; y = e.clientY;
+      x = e.clientX;
+      y = e.clientY;
+      if (!raf) raf = requestAnimationFrame(loop);
       if (!visible) {
-        visible = true; rx = x; ry = y;
-        dot.style.opacity = '1'; ring.style.opacity = '1';
+        visible = true;
+        rx = x;
+        ry = y;
+        dot.style.opacity = '1';
+        ring.style.opacity = '1';
       }
       dot.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
 
@@ -70,31 +79,50 @@ export default function Cursor({ theme: _theme }: { theme: Theme }) {
           tx = x + (r.left + r.width / 2 - x) * 0.35;
           ty = y + (r.top + r.height / 2 - y) * 0.35;
         } else {
-          tx = x; ty = y;
+          tx = x;
+          ty = y;
         }
       } else if (canvasLike) {
         setState('canvas');
-        tx = x; ty = y;
+        tx = x;
+        ty = y;
       } else {
         setState('default');
-        tx = x; ty = y;
+        tx = x;
+        ty = y;
       }
     };
 
-    const onDown = () => { ring.dataset.down = 'true'; };
-    const onUp = () => { ring.dataset.down = 'false'; };
+    const onDown = () => {
+      ring.dataset.down = 'true';
+      const ripple = document.createElement('span');
+      ripple.className = 'press-wave';
+      ripple.style.left = x + 'px';
+      ripple.style.top = y + 'px';
+      document.body.append(ripple);
+      ripple.animate(
+        [
+          { scale: '0.3', opacity: 0.8 },
+          { scale: '2.1', opacity: 0 },
+        ],
+        { duration: 540, easing: 'ease-out' },
+      ).onfinish = () => ripple.remove();
+    };
+    const onUp = () => {
+      ring.dataset.down = 'false';
+    };
     const onLeave = () => {
       visible = false;
-      dot.style.opacity = '0'; ring.style.opacity = '0';
+      dot.style.opacity = '0';
+      ring.style.opacity = '0';
     };
 
     const loop = () => {
       rx += (tx - rx) * 0.18;
       ry += (ty - ry) * 0.18;
       ring.style.transform = `translate(${rx}px, ${ry}px) translate(-50%, -50%)`;
-      raf = requestAnimationFrame(loop);
+      raf = visible && Math.hypot(tx - rx, ty - ry) > 0.08 ? requestAnimationFrame(loop) : 0;
     };
-    raf = requestAnimationFrame(loop);
 
     window.addEventListener('mousemove', onMove, { passive: true });
     document.documentElement.addEventListener('mouseleave', onLeave);
